@@ -12,10 +12,11 @@
 //   unfort                                   remove the last fort built
 //   getpos                                   print where you stand as x y z
 //
-// size = inside diameter like fort (default 30, so the wall sits where fort 30's wall does).
-// The dome: a ring of wood walls two panels high, a double wood door in the bottom row where
-// you look, a thatch roof cone at the roof piece's own pitch (wood_roof, ~26 degrees), closed at the top, and rings of wood poles under the roof so the thatch stays supported,
-// and wall sconces round the outside.
+// size = inside diameter like fort (default 30, close to where fort 30's wall sits).
+// The dome is a 16-sided polygon (one side per hammer rotation step), so every piece is at an
+// angle the hammer can also use: wood walls two panels high, a pair of wood gates on the side you
+// look at with half walls above them, a closed thatch roof at the roof piece's own pitch
+// (wood_roof, ~26 degrees), wood poles under the roof for support, and wall sconces outside.
 // Piece sizes and the roof slope are read from the pieces' snap points in the game, not guessed.
 using System;
 using System.Collections;
@@ -32,11 +33,11 @@ namespace SchuahBuild
     [BepInPlugin("schuah.build", "SchuahBuild", "1.0.0")]
     public partial class Plugin : BaseUnityPlugin
     {
-        const string Wall = "woodwall", Roof = "wood_roof", Pole = "wood_pole2", Door = "wood_door", Sconce = "piece_walltorch", Marker = "piece_groundtorch_green";
+        const string Wall = "woodwall", Roof = "wood_roof", Pole = "wood_pole2", HalfWall = "wood_wall_half", Sconce = "piece_walltorch", Marker = "piece_groundtorch_green";
         const string Tag = "schuah_dome";  // custom value on every dome piece: 2 = latest dome, 1 = older ones
         const string Natural = "TreeBase,TreeLog,MineRock,MineRock5,Destructible,Pickable,StaticPhysics";
         const int WallRows = 2, DefaultSize = 30, Reach = 400;
-        const float SconceHeight = 1.8f, SconceSpacing = 6f, Overhang = 0.8f, PoleRingGap = 7f, PoleSpacing = 4f;
+        const float SconceHeight = 1.8f, PoleRingGap = 7f;
 
         static Plugin inst;
         static readonly Vector3?[] saved = new Vector3?[3];
@@ -145,29 +146,25 @@ namespace SchuahBuild
             }
             if (size < 8 || size > 100) { a.Context.AddString("Size must be 8 to 100 (inside diameter in metres)."); return; }
 
-            var plan = Plan.Make(size, out string err);
+            var plan = Plan.Make(size, PlaceStep(p), out string err);
             if (plan == null) { a.Context.AddString(err); return; }
             Vector3 c = p.transform.position;
-            float door = LookBearing(p);
+            int doorSide = plan.SideFacing(LookBearing(p));
 
             if (!build)
             {
-                // green torches: the wall line every 30 degrees, both sides of the doorway, the centre
-                var marks = new List<Vector2>();
-                for (int b = 0; b < 360; b += 30) marks.Add(Polar(plan.WallR, b));
-                float half = Mathf.Rad2Deg * plan.DoorHalfWidth / plan.WallR;
-                marks.Add(Polar(plan.WallR, door - half)); marks.Add(Polar(plan.WallR, door + half));
+                // green torches: every corner of the wall, both ends of the gateway, the centre
+                var marks = plan.PreviewMarks(doorSide).ToList();
                 marks.Add(Vector2.zero);
-                var cmd = string.Join(";", marks.Select(m => $"spawn_object {Marker} pos={m.y.ToString("0.00", Inv)},{m.x.ToString("0.00", Inv)} refRot=0,0,0 persist=false"));
-                Run(a.Context, cmd);
-                a.Context.AddString($"dome {size}: wall at {plan.WallR:0.0} m from you, {plan.Describe()}.");
-                a.Context.AddString($"The double door goes where you are looking when you build (the two torches mark its edges). Build: dome {size} true   (or dome {size} true <height> to flatten to a height)");
+                Run(a.Context, string.Join(";", marks.Select(m => $"spawn_object {Marker} pos={m.y.ToString("0.00", Inv)},{m.x.ToString("0.00", Inv)} refRot=0,0,0 persist=false")));
+                a.Context.AddString($"dome {size}: {plan.Describe()}.");
+                a.Context.AddString($"The gates go on the side you are looking at (the 2 torches mark them). Build: dome {size} true   (or dome {size} true <height> to flatten to a height)");
                 return;
             }
-            inst.StartCoroutine(Build(a.Context, plan, c, door, level));
+            inst.StartCoroutine(Build(a.Context, plan, c, doorSide, level));
         }
 
-        static IEnumerator Build(Terminal t, Plan plan, Vector3 c, float doorBearing, float? level)
+        static IEnumerator Build(Terminal t, Plan plan, Vector3 c, int doorSide, float? level)
         {
             int clearR = Mathf.CeilToInt(plan.OuterR + 4), levelR = Mathf.CeilToInt(plan.OuterR + 7);
             string smooth = (8f / levelR).ToString("0.000", Inv);
@@ -184,7 +181,7 @@ namespace SchuahBuild
             var centre = new Vector3(c.x, ground, c.z);
             long creator = Game.instance.GetPlayerProfile().GetPlayerID();
             int count = 0;
-            foreach (var (prefab, pos, rot) in plan.Pieces(centre, doorBearing))
+            foreach (var (prefab, pos, rot) in plan.Pieces(centre, doorSide))
             {
                 Spawn(prefab, pos, rot, creator, Tag);
                 count++;
@@ -199,6 +196,14 @@ namespace SchuahBuild
             var cam = GameCamera.instance ? GameCamera.instance.transform.forward : p.transform.forward;
             if (new Vector2(cam.x, cam.z).sqrMagnitude < 0.01f) cam = p.transform.forward;
             return Mathf.Atan2(cam.x, cam.z) * Mathf.Rad2Deg;
+        }
+
+        // The hammer turns pieces to world yaw = m_placeRotationDegrees * n (22.5 in vanilla).
+        static readonly System.Reflection.FieldInfo placeStep = AccessTools.Field(typeof(Player), "m_placeRotationDegrees");
+        static float PlaceStep(Player p)
+        {
+            float s = placeStep != null ? (float)placeStep.GetValue(p) : 22.5f;
+            return s > 1f && s <= 90f && Mathf.Abs(360f / s - Mathf.Round(360f / s)) < 0.01f ? s : 22.5f;
         }
 
         static readonly System.Reflection.FieldInfo pieceCreator = AccessTools.Field(typeof(Piece), "m_creator");
@@ -216,120 +221,160 @@ namespace SchuahBuild
 
         // ---------- geometry ----------
 
+        // The dome is a regular polygon with one side per hammer rotation step (16 sides at 22.5
+        // degrees), so every wall, gate, roof piece and sconce sits at an angle the hammer can also
+        // use, and the sides are a whole number of wall panels long so the snap points line up.
         class Plan
         {
-            public float WallR, OuterR;
-            GameObject wall, roof, pole, door, sconce;
+            public float OuterR;
+            int sides, perSide;
+            float step, tanHalf, apothem, wallTop, eaveA, eaveY;
+            GameObject wall, roof, pole, gate, half, sconce;
             Vector3 sconceMount; float sconceOutYaw, wallOuter;
-            Shape ws, ps, ds; RoofShape rs;
-            float eaveR, eaveY;
-            public float DoorHalfWidth => ds.Width;  // two doors side by side
-            List<float> poleRings = new List<float>();
+            Shape ws, ps, gs, hs; RoofShape rs;
+            readonly List<float> poleRings = new List<float>();
 
-            public static Plan Make(int size, out string err)
+            public static Plan Make(int size, float step, out string err)
             {
                 err = null;
                 var zs = ZNetScene.instance;
                 if (!zs) { err = "Not in a world."; return null; }
-                var p = new Plan { wall = zs.GetPrefab(Wall), roof = zs.GetPrefab(Roof), pole = zs.GetPrefab(Pole), door = zs.GetPrefab(Door), sconce = zs.GetPrefab(Sconce) };
-                if (!p.sconce) { err = $"Missing piece prefab {Sconce}."; return null; }
-                if (!p.wall || !p.roof || !p.pole || !p.door) { err = $"Missing piece prefab ({Wall} / {Roof} / {Pole} / {Door})."; return null; }
-                p.ws = Shape.Of(p.wall); p.ps = Shape.Of(p.pole); p.ds = Shape.Of(p.door); p.rs = RoofShape.Of(p.roof);
-                if (p.ws == null || p.ps == null || p.ds == null || p.rs == null) { err = "Could not read the pieces' snap points; see BepInEx\\LogOutput.log."; return null; }
-                p.WallR = size / 2f + 0.5f;
+                var p = new Plan { wall = zs.GetPrefab(Wall), roof = zs.GetPrefab(Roof), pole = zs.GetPrefab(Pole), gate = zs.GetPrefab(Gate), half = zs.GetPrefab(HalfWall), sconce = zs.GetPrefab(Sconce) };
+                if (!p.wall || !p.roof || !p.pole || !p.gate || !p.half || !p.sconce) { err = $"Missing piece prefab ({Wall} / {Roof} / {Pole} / {Gate} / {HalfWall} / {Sconce})."; return null; }
+                p.ws = Shape.Of(p.wall); p.ps = Shape.Of(p.pole); p.gs = Shape.Of(p.gate); p.hs = Shape.Of(p.half); p.rs = RoofShape.Of(p.roof);
+                if (p.ws == null || p.ps == null || p.gs == null || p.hs == null || p.rs == null) { err = "Could not read the pieces' snap points; see BepInEx\\LogOutput.log."; return null; }
+                p.step = step;
+                p.sides = Mathf.RoundToInt(360f / step);
+                p.tanHalf = Mathf.Tan(step / 2 * Mathf.Deg2Rad);
+                // whole panels per side, sized so the wall stays close to where fort <size> puts it
+                p.perSide = Mathf.Max(1, Mathf.RoundToInt(2 * (size / 2f + 0.5f) * p.tanHalf / p.ws.Width));
+                p.apothem = p.perSide * p.ws.Width / (2 * p.tanHalf);
+                p.wallTop = WallRows * p.ws.Height;
                 p.wallOuter = OuterOffset(p.wall, p.ws);
                 (p.sconceMount, p.sconceOutYaw) = MountOf(p.sconce);
-                p.eaveR = p.WallR + Overhang;
-                p.eaveY = WallRows * p.ws.Height - Overhang * p.rs.Slope;  // height above ground of the roof's lower edge
-                p.OuterR = p.eaveR + 0.5f;
-                for (float r = p.WallR - PoleRingGap; r > 3f; r -= PoleRingGap) p.poleRings.Add(r);
+                // roof rows are a whole roof piece apart and the top row's upper edge meets at the centre
+                p.eaveA = p.rs.Run * Mathf.Ceil((p.apothem + 0.3f) / p.rs.Run);
+                p.eaveY = p.wallTop - (p.eaveA - p.apothem) * p.rs.Slope;
+                p.OuterR = p.eaveA / Mathf.Cos(step / 2 * Mathf.Deg2Rad) + 0.5f;
+                for (float r = p.apothem - PoleRingGap; r > 3f; r -= PoleRingGap) p.poleRings.Add(r);
                 p.poleRings.Add(0);  // a centre post under the peak
+                if (Mathf.Abs(p.gs.Width - p.ws.Width) > 0.1f) Debug.LogWarning($"[SchuahBuild] {Gate} is {p.gs.Width} m wide, wall panels {p.ws.Width} m");
                 return p;
             }
 
-            public string Describe() =>
-                $"{WallRows} rows of {Wall} ({ws.Width:0.0}x{ws.Height:0.0} m), roof pitch {Mathf.Atan(rs.Slope) * Mathf.Rad2Deg:0.#} deg, " +
-                $"peak {RoofY(0):0.0} m, closed top, double {Door} ({ds.Width:0.0}x{ds.Height:0.0} m each), {poleRings.Count - 1} ring(s) of support poles + centre post, {SconceBearings(0).Count()} {Sconce} on the outside";
+            public int SideFacing(float bearing) => ((Mathf.RoundToInt(bearing / step) % sides) + sides) % sides;
 
-            IEnumerable<float> SconceBearings(float doorBearing)
+            float RoofY(float a) => eaveY + (eaveA - a) * rs.Slope;
+            float Bearing(int side) => side * step;
+            Vector3 Normal(int side) => Dir(Bearing(side));
+            Vector3 Tangent(int side) => Quaternion.Euler(0, Bearing(side), 0) * Vector3.right;
+            float SlotOffset(int j) => (j - (perSide - 1) / 2f) * ws.Width;
+            float SideLength => perSide * ws.Width;
+
+            // the two gates take the middle slots of the door side (one gate if a side is one panel)
+            int GateFirst => perSide >= 2 ? (perSide - 2) / 2 : 0;
+            int GateCount => perSide >= 2 ? 2 : 1;
+            bool IsGateSlot(int side, int j, int doorSide) => side == doorSide && j >= GateFirst && j < GateFirst + GateCount;
+
+            public string Describe() =>
+                $"{sides} sides of {perSide} {Wall} ({ws.Width:0.#} m) at {step:0.##} deg steps, inside {2 * apothem - 2 * wallOuter:0.0} m across, {WallRows} rows high, " +
+                $"roof pitch {Mathf.Atan(rs.Slope) * Mathf.Rad2Deg:0.#} deg, peak {RoofY(0):0.0} m, {GateCount} {Gate} ({gs.Width:0.#}x{gs.Height:0.#} m) with {HalfWall} above, " +
+                $"{poleRings.Count - 1} ring(s) of support poles + centre post, {Sconces(0).Count()} {Sconce} outside";
+
+            public IEnumerable<Vector2> PreviewMarks(int doorSide)  // (east, north) from the centre
             {
-                // from just outside one door edge, round the back, to just outside the other door edge
-                float edge = Mathf.Rad2Deg * (DoorHalfWidth + 0.7f) / WallR, span = 360f - 2 * edge;
-                int n = Mathf.Max(2, Mathf.RoundToInt(span * Mathf.Deg2Rad * WallR / SconceSpacing) + 1);
-                for (int i = 0; i < n; i++) yield return doorBearing + edge + span * i / (n - 1);
+                float cornerR = apothem / Mathf.Cos(step / 2 * Mathf.Deg2Rad);
+                for (int k = 0; k < sides; k++) { var v = Dir(Bearing(k) + step / 2) * cornerR; yield return new Vector2(v.x, v.z); }
+                foreach (float off in new[] { SlotOffset(GateFirst) - ws.Width / 2, SlotOffset(GateFirst + GateCount - 1) + ws.Width / 2 })
+                {
+                    var v = Normal(doorSide) * apothem + Tangent(doorSide) * off;
+                    yield return new Vector2(v.x, v.z);
+                }
             }
 
-            float RoofY(float r) => eaveY + (eaveR - r) * rs.Slope;
-
-            public IEnumerable<(GameObject, Vector3, Quaternion)> Pieces(Vector3 c, float doorBearing)
+            // (side, offset along the side) of each sconce: mid-side, and either side of the gates
+            IEnumerable<(int, float)> Sconces(int doorSide)
             {
-                // walls: local width axis along the circle, local forward pointing out from the centre
-                // bottom row: from one side of the double door round to the other; upper rows: a full ring
-                float edge = Mathf.Rad2Deg * (DoorHalfWidth + ws.Width / 2) / WallR;
-                for (int row = 0; row < WallRows; row++)
+                float halfLen = SideLength / 2 - 0.4f;
+                for (int k = 0; k < sides; k++)
                 {
-                    float start = row == 0 ? doorBearing + edge : doorBearing, span = row == 0 ? 360f - 2 * edge : 360f;
-                    int n = Mathf.CeilToInt(span * Mathf.Deg2Rad * WallR / (ws.Width * 0.92f));
-                    if (row == 0) n += 1;  // inclusive: a panel right against each door
-                    for (int i = 0; i < n; i++)
+                    if (k != doorSide) { yield return (k, perSide % 2 == 1 ? 0 : ws.Width / 2); continue; }
+                    float lo = SlotOffset(GateFirst) - ws.Width / 2 - 0.5f, hi = SlotOffset(GateFirst + GateCount - 1) + ws.Width / 2 + 0.5f;
+                    yield return lo >= -halfLen ? (k, lo) : ((k + sides - 1) % sides, halfLen);   // round the corner if no room
+                    yield return hi <= halfLen ? (k, hi) : ((k + 1) % sides, -halfLen);
+                }
+            }
+
+            static (GameObject, Vector3, Quaternion) At(GameObject prefab, Shape sh, Vector3 c, Vector3 n, Vector3 t, float apo, float off, float bottom, float yaw)
+            {
+                var rot = Quaternion.Euler(0, yaw + sh.YawFix, 0);
+                return (prefab, c + n * apo + t * off + Vector3.up * (bottom - sh.MinY) - rot * sh.CentreXZ, rot);
+            }
+
+            public IEnumerable<(GameObject, Vector3, Quaternion)> Pieces(Vector3 c, int doorSide)
+            {
+                float gateTop = gs.Height;
+                for (int k = 0; k < sides; k++)
+                {
+                    var n = Normal(k); var t = Tangent(k); float yaw = Bearing(k);
+                    for (int j = 0; j < perSide; j++)
                     {
-                        float b = start + span * i / (row == 0 ? n - 1 : n);
-                        var rot = Quaternion.Euler(0, b + ws.YawFix, 0);
-                        var target = c + Dir(b) * WallR + Vector3.up * (row * ws.Height - ws.MinY);
-                        yield return (wall, target - rot * ws.CentreXZ, rot);
+                        float off = SlotOffset(j);
+                        bool gateSlot = IsGateSlot(k, j, doorSide);
+                        // walls: skip the rows the gate stands in
+                        for (int row = 0; row < WallRows; row++)
+                            if (!gateSlot || row * ws.Height >= gateTop - 0.05f)
+                                yield return At(wall, ws, c, n, t, apothem, off, row * ws.Height, yaw);
+                        if (!gateSlot) continue;
+                        // gate: the first of a pair is turned round so both hinge on the outside
+                        bool flip = GateCount == 2 && j == GateFirst;
+                        yield return At(gate, gs, c, n, t, apothem, off, 0, yaw + (flip ? 180f : 0f));
+                        // half walls from the top of the gate up to the next whole wall row (or the wall top)
+                        float fillTop = Mathf.Min(wallTop, Mathf.Ceil((gateTop - 0.05f) / ws.Height) * ws.Height);
+                        for (float y = gateTop; fillTop - y > 0.05f; y += hs.Height)
+                            yield return At(half, hs, c, n, t, apothem, off, Mathf.Min(y, fillTop - hs.Height), yaw);
                     }
                 }
 
-                // double door centred on the way you looked; the left one is turned round so both hinge on the outside
-                var tangent = Quaternion.Euler(0, doorBearing, 0) * Vector3.right;
-                for (int side = -1; side <= 1; side += 2)
+                // sconces on the outer face, 1.8 m up, back plate on the wall
+                foreach (var (k, off) in Sconces(doorSide))
                 {
-                    var rot = Quaternion.Euler(0, doorBearing + ds.YawFix + (side < 0 ? 180f : 0f), 0);
-                    var target = c + Dir(doorBearing) * WallR + tangent * (side * ds.Width / 2) + Vector3.up * -ds.MinY;
-                    yield return (door, target - rot * ds.CentreXZ, rot);
-                }
-
-                // sconces on the outer face of the bottom row, one each side of the door, the rest spread round
-                foreach (float b in SconceBearings(doorBearing))
-                {
-                    var rot = Quaternion.Euler(0, b - sconceOutYaw, 0);
-                    var target = c + Dir(b) * (WallR + wallOuter) + Vector3.up * SconceHeight;
+                    var rot = Quaternion.Euler(0, Bearing(k) - sconceOutYaw, 0);
+                    var target = c + Normal(k) * (apothem + wallOuter) + Tangent(k) * off + Vector3.up * SconceHeight;
                     yield return (sconce, target - rot * sconceMount, rot);
                 }
 
-                // support poles: a column under the roof on each ring, its top just under the thatch
+                // support poles: one per side on each ring, plus the centre post, topped just under the thatch
                 foreach (float r in poleRings)
                 {
-                    int m = r < 0.1f ? 1 : Mathf.Max(4, Mathf.CeilToInt(2 * Mathf.PI * r / PoleSpacing));
                     float top = RoofY(r) - 0.15f;
-                    for (int i = 0; i < m; i++)
+                    for (int k = 0; k < (r < 0.1f ? 1 : sides); k++)
                     {
-                        float b = doorBearing + 180f / m + 360f * i / m;
-                        var basePos = c + Dir(b) * r;
-                        int k = Mathf.Max(1, Mathf.FloorToInt(top / ps.Height));
-                        for (int j = 0; j < k; j++)
+                        var basePos = c + Normal(k) * r;
+                        int count = Mathf.Max(1, Mathf.FloorToInt(top / ps.Height));
+                        for (int j = 0; j < count; j++)
                             yield return (pole, basePos + Vector3.up * (j * ps.Height - ps.MinY) - ps.CentreXZ, Quaternion.identity);
-                        if (top - k * ps.Height > 0.05f)  // last piece overlaps the one below so the column ends at the roof
+                        if (top - count * ps.Height > 0.05f)  // last piece overlaps the one below so the column ends at the roof
                             yield return (pole, basePos + Vector3.up * (top - ps.Height - ps.MinY) - ps.CentreXZ, Quaternion.identity);
                     }
                 }
 
-                // roof: rings of roof pieces from the eave inwards, each piece's up-slope pointing at the centre;
-                // the last ring's upper edges meet at the centre, so the top is closed
-                int rings = Mathf.Max(1, Mathf.CeilToInt((eaveR - rs.Run) / (rs.Run * 0.9f)));
-                float step = (eaveR - rs.Run) / rings;
-                for (int k = 0; k <= rings; k++)
+                // roof: one facet per side, rows a roof piece apart from the eave to the peak; pieces in a row are
+                // centred on the side and cover its width at the row's lower edge, so the hips overlap instead of gapping
+                int rows = Mathf.RoundToInt(eaveA / rs.Run);
+                for (int k = 0; k < sides; k++)
                 {
-                    float r = eaveR - k * step;
-                    int m = Mathf.Max(4, Mathf.CeilToInt(2 * Mathf.PI * r / (rs.Width * 0.95f)));
-                    float y = RoofY(r);
-                    float offset = (k % 2) * 180f / m;  // stagger the joints
-                    for (int i = 0; i < m; i++)
+                    var n = Normal(k); var t = Tangent(k);
+                    var rot = Quaternion.Euler(0, Bearing(k) + 180f - rs.UpYaw, 0);
+                    for (int i = 0; i < rows; i++)
                     {
-                        float b = doorBearing + offset + 360f * i / m;
-                        var rot = Quaternion.Euler(0, b + 180f - rs.UpYaw, 0);
-                        var target = c + Dir(b) * r + Vector3.up * y;
-                        yield return (roof, target - rot * rs.LowMid, rot);
+                        float a = eaveA - i * rs.Run;
+                        int m = Mathf.Max(1, Mathf.CeilToInt(2 * a * tanHalf / rs.Width - 0.05f));
+                        for (int j = 0; j < m; j++)
+                        {
+                            var target = c + n * a + t * ((j - (m - 1) / 2f) * rs.Width) + Vector3.up * RoofY(a);
+                            yield return (roof, target - rot * rs.LowMid, rot);
+                        }
                     }
                 }
             }
