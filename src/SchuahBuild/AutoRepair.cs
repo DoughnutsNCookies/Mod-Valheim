@@ -51,26 +51,8 @@ namespace SchuahBuild
         static void IsFixable(Terminal.ConsoleEventArgs a)
         {
             var p = Player.m_localPlayer;
-            WearNTear w = null;
-            if (p)
-            {
-                // with the hammer out the target is the "hovering piece" (blue highlight), not the hover object
-                var hp0 = p.GetHoveringPiece();
-                if (hp0) w = hp0.GetComponentInParent<WearNTear>();
-                var hover = p.GetHoverObject();
-                if (!w && hover) w = hover.GetComponentInParent<WearNTear>();
-                // otherwise whatever piece the camera looks at, up to 50 m
-                if (!w && GameCamera.instance)
-                {
-                    var cam = GameCamera.instance.transform;
-                    foreach (var hit in Physics.RaycastAll(cam.position, cam.forward, 50f).OrderBy(h => h.distance))
-                    {
-                        if (hit.collider.GetComponentInParent<Player>()) continue;
-                        w = hit.collider.GetComponentInParent<WearNTear>();
-                        break;
-                    }
-                }
-            }
+            var target = PointedAt();
+            var w = target ? target.GetComponentInParent<WearNTear>() : null;
             if (!w) { a.Context.AddString("false - you're not pointing at a building piece (point at it, then press F5)."); return; }
             var piece = w.GetComponent<Piece>();
             var zdo = w.GetComponent<ZNetView>()?.GetZDO();

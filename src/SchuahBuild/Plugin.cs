@@ -31,6 +31,8 @@ using UnityEngine;
 namespace SchuahBuild
 {
     [BepInPlugin("schuah.build", "SchuahBuild", "1.0.0")]
+    [BepInDependency("com.jotunn.jotunn")]
+    [Jotunn.Utils.NetworkCompatibility(Jotunn.Utils.CompatibilityLevel.NotEnforced, Jotunn.Utils.VersionStrictness.None)]
     public partial class Plugin : BaseUnityPlugin
     {
         const string Wall = "woodwall", Roof = "wood_roof", Pole = "wood_pole2", HalfWall = "wood_wall_half", Sconce = "piece_walltorch", Marker = "piece_groundtorch_green";
@@ -50,6 +52,7 @@ namespace SchuahBuild
         {
             inst = this;
             BindAutoRepair();
+            BindRadiusTorch();
             Load();
             new Harmony("schuah.build").PatchAll();
         }
@@ -73,6 +76,7 @@ namespace SchuahBuild
                 new Terminal.ConsoleCommand("fort", "[size] [stake|pole|stone] [true] [y] Preview, or with true build, a round fort wall", Fort, isCheat: true);
                 new Terminal.ConsoleCommand("unfort", "Remove the last fort built", Unfort, isCheat: true);
                 new Terminal.ConsoleCommand("isfixable", "Point at a building piece: is it covered by auto-repair (true/false) and why", IsFixable);
+                new Terminal.ConsoleCommand("torchradius", "[metres] Radius shown by radius torches: the one you point at, or the default for new ones", TorchRadius);
                 new Terminal.ConsoleCommand("getpos", "Print where you stand as x y z (the order tp uses)", GetPos);
             }
         }
