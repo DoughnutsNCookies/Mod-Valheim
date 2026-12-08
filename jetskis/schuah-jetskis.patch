@@ -12,7 +12,7 @@ index cf672ee..59ee87f 100644
              {
                  Vector3 drift = _body.linearVelocity;
 diff --git a/mods/JetSkis/Plugin.cs b/mods/JetSkis/Plugin.cs
-index 47962ea..280bd23 100644
+index 47962ea..53301c0 100644
 --- a/mods/JetSkis/Plugin.cs
 +++ b/mods/JetSkis/Plugin.cs
 @@ -48,9 +48,9 @@ namespace JetSkis
@@ -20,7 +20,7 @@ index 47962ea..280bd23 100644
  
              Cruise = Synced.Add(Config.Bind("1 - Driving", "CruiseSpeed", 11f, new ConfigDescription("How fast it goes holding W (metres per second; a longship under full sail does about 10). [Synced with Server]", new AcceptableValueRange<float>(3f, 30f))));
 -            TopSpeed = Synced.Add(Config.Bind("1 - Driving", "FullSpeed", 17f, new ConfigDescription("How fast it goes holding Shift+W (metres per second). [Synced with Server]", new AcceptableValueRange<float>(3f, 40f))));
-+            TopSpeed = Synced.Add(Config.Bind("1 - Driving", "FullSpeed", 17f, new ConfigDescription("How fast it goes holding Shift+W (metres per second). [Synced with Server]", new AcceptableValueRange<float>(3f, 200f))));
++            TopSpeed = Synced.Add(Config.Bind("1 - Driving", "FullSpeed", 17f, new ConfigDescription("How fast it goes holding Shift+W (metres per second). [Synced with Server]", new AcceptableValueRange<float>(3f, 280f))));
              Reverse = Synced.Add(Config.Bind("1 - Driving", "ReverseSpeed", 4f, new ConfigDescription("How fast it backs up holding S (metres per second). [Synced with Server]", new AcceptableValueRange<float>(1f, 10f))));
 -            Accel = Synced.Add(Config.Bind("1 - Driving", "Acceleration", 5f, new ConfigDescription("How quickly it picks up speed (metres per second, each second). Braking is a little stronger. [Synced with Server]", new AcceptableValueRange<float>(1f, 20f))));
 +            Accel = Synced.Add(Config.Bind("1 - Driving", "Acceleration", 5f, new ConfigDescription("How quickly it picks up speed (metres per second, each second). Braking is a little stronger. [Synced with Server]", new AcceptableValueRange<float>(1f, 60f))));
