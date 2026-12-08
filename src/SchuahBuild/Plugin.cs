@@ -369,10 +369,12 @@ namespace SchuahBuild
         {
             var pts = Snaps(prefab);
             var b = MeshBounds(prefab);
-            var mount = pts.Count > 0 ? Avg(pts) : (b != null ? new Vector3(b.Value.center.x, b.Value.center.y, b.Value.min.z) : Vector3.zero);
-            var outDir = b != null ? b.Value.center - mount : Vector3.forward;
+            // No snap points (piece_walltorch has none): its back plate is on the -X side and the torch
+            // sticks out along +X (seen in game 2026-12-08: assuming -Z left the plate sideways).
+            var mount = pts.Count > 0 ? Avg(pts) : (b != null ? new Vector3(b.Value.min.x, b.Value.center.y, b.Value.center.z) : Vector3.zero);
+            var outDir = pts.Count > 0 && b != null ? b.Value.center - mount : Vector3.right;
             outDir.y = 0;
-            if (outDir.sqrMagnitude < 0.0025f) outDir = Vector3.forward;
+            if (outDir.sqrMagnitude < 0.0025f) outDir = Vector3.right;
             float yaw = Mathf.Atan2(outDir.x, outDir.z) * Mathf.Rad2Deg;
             Debug.Log($"[SchuahBuild] {prefab.name}: mount {mount}, faces yaw {yaw}, snaps {string.Join(" ", pts)}, mesh bounds {b}");
             return (mount, yaw);
