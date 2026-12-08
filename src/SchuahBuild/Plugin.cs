@@ -14,7 +14,8 @@
 //
 // size = inside diameter like fort (default 30, so the wall sits where fort 30's wall does).
 // The dome: a ring of wood walls two panels high, a double wood door in the bottom row where
-// you look, a thatch roof cone at the roof piece's own pitch (wood_roof, ~26 degrees), closed at the top, and rings of wood poles under the roof so the thatch stays supported.
+// you look, a thatch roof cone at the roof piece's own pitch (wood_roof, ~26 degrees), closed at the top, and rings of wood poles under the roof so the thatch stays supported,
+// and wall sconces round the outside.
 // Piece sizes and the roof slope are read from the pieces' snap points in the game, not guessed.
 using System;
 using System.Collections;
@@ -31,11 +32,11 @@ namespace SchuahBuild
     [BepInPlugin("schuah.build", "SchuahBuild", "1.0.0")]
     public partial class Plugin : BaseUnityPlugin
     {
-        const string Wall = "woodwall", Roof = "wood_roof", Pole = "wood_pole2", Door = "wood_door", Marker = "piece_groundtorch_green";
+        const string Wall = "woodwall", Roof = "wood_roof", Pole = "wood_pole2", Door = "wood_door", Sconce = "piece_walltorch", Marker = "piece_groundtorch_green";
         const string Tag = "schuah_dome";  // custom value on every dome piece: 2 = latest dome, 1 = older ones
         const string Natural = "TreeBase,TreeLog,MineRock,MineRock5,Destructible,Pickable,StaticPhysics";
         const int WallRows = 2, DefaultSize = 30, Reach = 400;
-        const float Overhang = 0.8f, PoleRingGap = 7f, PoleSpacing = 4f;
+        const float SconceHeight = 1.8f, SconceSpacing = 6f, Overhang = 0.8f, PoleRingGap = 7f, PoleSpacing = 4f;
 
         static Plugin inst;
         static readonly Vector3?[] saved = new Vector3?[3];
@@ -218,7 +219,8 @@ namespace SchuahBuild
         class Plan
         {
             public float WallR, OuterR;
-            GameObject wall, roof, pole, door;
+            GameObject wall, roof, pole, door, sconce;
+            Vector3 sconceMount; float sconceOutYaw, wallOuter;
             Shape ws, ps, ds; RoofShape rs;
             float eaveR, eaveY;
             public float DoorHalfWidth => ds.Width;  // two doors side by side
@@ -229,11 +231,14 @@ namespace SchuahBuild
                 err = null;
                 var zs = ZNetScene.instance;
                 if (!zs) { err = "Not in a world."; return null; }
-                var p = new Plan { wall = zs.GetPrefab(Wall), roof = zs.GetPrefab(Roof), pole = zs.GetPrefab(Pole), door = zs.GetPrefab(Door) };
+                var p = new Plan { wall = zs.GetPrefab(Wall), roof = zs.GetPrefab(Roof), pole = zs.GetPrefab(Pole), door = zs.GetPrefab(Door), sconce = zs.GetPrefab(Sconce) };
+                if (!p.sconce) { err = $"Missing piece prefab {Sconce}."; return null; }
                 if (!p.wall || !p.roof || !p.pole || !p.door) { err = $"Missing piece prefab ({Wall} / {Roof} / {Pole} / {Door})."; return null; }
                 p.ws = Shape.Of(p.wall); p.ps = Shape.Of(p.pole); p.ds = Shape.Of(p.door); p.rs = RoofShape.Of(p.roof);
                 if (p.ws == null || p.ps == null || p.ds == null || p.rs == null) { err = "Could not read the pieces' snap points; see BepInEx\\LogOutput.log."; return null; }
                 p.WallR = size / 2f + 0.5f;
+                p.wallOuter = OuterOffset(p.wall, p.ws);
+                (p.sconceMount, p.sconceOutYaw) = MountOf(p.sconce);
                 p.eaveR = p.WallR + Overhang;
                 p.eaveY = WallRows * p.ws.Height - Overhang * p.rs.Slope;  // height above ground of the roof's lower edge
                 p.OuterR = p.eaveR + 0.5f;
@@ -244,7 +249,15 @@ namespace SchuahBuild
 
             public string Describe() =>
                 $"{WallRows} rows of {Wall} ({ws.Width:0.0}x{ws.Height:0.0} m), roof pitch {Mathf.Atan(rs.Slope) * Mathf.Rad2Deg:0.#} deg, " +
-                $"peak {RoofY(0):0.0} m, closed top, double {Door} ({ds.Width:0.0}x{ds.Height:0.0} m each), {poleRings.Count - 1} ring(s) of support poles + centre post";
+                $"peak {RoofY(0):0.0} m, closed top, double {Door} ({ds.Width:0.0}x{ds.Height:0.0} m each), {poleRings.Count - 1} ring(s) of support poles + centre post, {SconceBearings(0).Count()} {Sconce} on the outside";
+
+            IEnumerable<float> SconceBearings(float doorBearing)
+            {
+                // from just outside one door edge, round the back, to just outside the other door edge
+                float edge = Mathf.Rad2Deg * (DoorHalfWidth + 0.7f) / WallR, span = 360f - 2 * edge;
+                int n = Mathf.Max(2, Mathf.RoundToInt(span * Mathf.Deg2Rad * WallR / SconceSpacing) + 1);
+                for (int i = 0; i < n; i++) yield return doorBearing + edge + span * i / (n - 1);
+            }
 
             float RoofY(float r) => eaveY + (eaveR - r) * rs.Slope;
 
@@ -274,6 +287,14 @@ namespace SchuahBuild
                     var rot = Quaternion.Euler(0, doorBearing + ds.YawFix + (side < 0 ? 180f : 0f), 0);
                     var target = c + Dir(doorBearing) * WallR + tangent * (side * ds.Width / 2) + Vector3.up * -ds.MinY;
                     yield return (door, target - rot * ds.CentreXZ, rot);
+                }
+
+                // sconces on the outer face of the bottom row, one each side of the door, the rest spread round
+                foreach (float b in SconceBearings(doorBearing))
+                {
+                    var rot = Quaternion.Euler(0, b - sconceOutYaw, 0);
+                    var target = c + Dir(b) * (WallR + wallOuter) + Vector3.up * SconceHeight;
+                    yield return (sconce, target - rot * sconceMount, rot);
                 }
 
                 // support poles: a column under the roof on each ring, its top just under the thatch
@@ -312,6 +333,49 @@ namespace SchuahBuild
                     }
                 }
             }
+        }
+
+        // Local bounds of a prefab's meshes (the prefab isn't placed, so use its mesh data).
+        static Bounds? MeshBounds(GameObject prefab)
+        {
+            Bounds? b = null;
+            foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!mf.sharedMesh) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var v = prefab.transform.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (b == null) b = new Bounds(v, Vector3.zero); else { var bb = b.Value; bb.Encapsulate(v); b = bb; }
+                }
+            }
+            return b;
+        }
+
+        // How far the wall's outer face sits beyond its centre line (the side that ends up facing out).
+        static float OuterOffset(GameObject wall, Shape ws)
+        {
+            var b = MeshBounds(wall);
+            float off = 0.15f;
+            if (b != null) off = ws.YawFix == 0 ? b.Value.max.z - ws.CentreXZ.z : ws.CentreXZ.x - b.Value.min.x;
+            off = Mathf.Clamp(off, 0.05f, 0.5f);
+            Debug.Log($"[SchuahBuild] {wall.name}: outer face {off} m from centre (mesh bounds {b})");
+            return off;
+        }
+
+        // A wall-mounted piece: its snap point is the back plate; the mesh sticks out the other way.
+        static (Vector3 mount, float outYaw) MountOf(GameObject prefab)
+        {
+            var pts = Snaps(prefab);
+            var b = MeshBounds(prefab);
+            var mount = pts.Count > 0 ? Avg(pts) : (b != null ? new Vector3(b.Value.center.x, b.Value.center.y, b.Value.min.z) : Vector3.zero);
+            var outDir = b != null ? b.Value.center - mount : Vector3.forward;
+            outDir.y = 0;
+            if (outDir.sqrMagnitude < 0.0025f) outDir = Vector3.forward;
+            float yaw = Mathf.Atan2(outDir.x, outDir.z) * Mathf.Rad2Deg;
+            Debug.Log($"[SchuahBuild] {prefab.name}: mount {mount}, faces yaw {yaw}, snaps {string.Join(" ", pts)}, mesh bounds {b}");
+            return (mount, yaw);
         }
 
         // A wall or pole: its snap points give width (x or z) and height (y).
