@@ -25,7 +25,7 @@ The fort commands replace the old Server devcommands aliases (`alias_fort.yaml`,
 
 ### Auto-repair
 
-Player-built pieces within 100 m of any workbench go back to full health once they have gone 5 minutes without losing health (a base heals itself after a raid). Every 5 s the mod checks the loaded pieces, remembers each damaged one's health, and when it hasn't changed for the delay calls the game's own `WearNTear.Repair()`, which sends the repair to whichever game owns the piece. So it works on a dedicated server with only one player running the mod, but only while that player is near the base. A "Auto-repaired N piece(s)" message shows top left. Settings in `BepInEx\config\schuah.build.cfg`, section `[AutoRepair]`: `Enabled`, `WorkbenchRadius` (100), `DelaySeconds` (300), `ScanSeconds` (5).
+Player-built pieces within 100 m of any workbench go back to full health once they have gone 5 minutes without losing health (a base heals itself after a raid). Every 5 s the mod checks the loaded pieces, remembers each damaged one's health, and when it hasn't changed for the delay calls the game's own `WearNTear.Repair()`, which sends the repair to whichever game owns the piece. So it works on a dedicated server with only one player running the mod, but only while that player is near the base. A "Auto-repaired N piece(s)" message shows top left. Point at a piece and run `isfixable` to see `true`/`false` with the reason (built by a player, distance to the nearest workbench, health, time left before it repairs). Settings in `BepInEx\config\schuah.build.cfg`, section `[AutoRepair]`: `Enabled`, `WorkbenchRadius` (100), `DelaySeconds` (300), `ScanSeconds` (5).
 
 Build (compiles against the server's game DLLs and the Gale profile's BepInEx):
 

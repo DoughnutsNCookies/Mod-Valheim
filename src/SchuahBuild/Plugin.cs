@@ -72,6 +72,7 @@ namespace SchuahBuild
                 new Terminal.ConsoleCommand("undome", "Remove the last dome built", a => Run(a.Context, $"object remove circle={Reach} filter=int,{Tag},2"), isCheat: true);
                 new Terminal.ConsoleCommand("fort", "[size] [stake|pole|stone] [true] [y] Preview, or with true build, a round fort wall", Fort, isCheat: true);
                 new Terminal.ConsoleCommand("unfort", "Remove the last fort built", Unfort, isCheat: true);
+                new Terminal.ConsoleCommand("isfixable", "Point at a building piece: is it covered by auto-repair (true/false) and why", IsFixable);
                 new Terminal.ConsoleCommand("getpos", "Print where you stand as x y z (the order tp uses)", GetPos);
             }
         }

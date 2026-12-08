@@ -37,12 +37,44 @@ namespace SchuahBuild
             ScanAndRepair();
         }
 
-        static void ScanAndRepair()
+        static List<Vector3> Workbenches()
         {
             var benches = new List<Vector3>();
             if (allStations?.GetValue(null) is List<CraftingStation> stations)
                 foreach (var s in stations)
                     if (s && s.m_name == "$piece_workbench") benches.Add(s.transform.position);
+            return benches;
+        }
+
+        // isfixable: is the piece you're pointing at covered by auto-repair, and why (not)
+        static void IsFixable(Terminal.ConsoleEventArgs a)
+        {
+            var p = Player.m_localPlayer;
+            var hover = p ? p.GetHoverObject() : null;
+            var w = hover ? hover.GetComponentInParent<WearNTear>() : null;
+            if (!w) { a.Context.AddString("false - you're not pointing at a building piece (point at it, then press F5)."); return; }
+            var piece = w.GetComponent<Piece>();
+            var zdo = w.GetComponent<ZNetView>()?.GetZDO();
+            string name = piece ? Localization.instance.Localize(piece.m_name) : w.name;
+            float health = zdo != null ? zdo.GetFloat(ZDOVars.s_health, w.m_health) : w.m_health;
+            float nearest = float.MaxValue;
+            foreach (var b in Workbenches()) nearest = Mathf.Min(nearest, Vector3.Distance(b, w.transform.position));
+            string bench = nearest == float.MaxValue ? "no workbench loaded nearby" : $"nearest workbench {nearest:0} m";
+            string hp = $"health {health:0}/{w.m_health:0}";
+
+            if (!repairOn.Value) { a.Context.AddString($"false - auto-repair is turned off in the config ({name})."); return; }
+            if (!piece || !piece.IsPlacedByPlayer()) { a.Context.AddString($"false - {name} wasn't built by a player ({hp})."); return; }
+            if (nearest > repairRadius.Value) { a.Context.AddString($"false - {name} is too far from a workbench: {bench}, limit {repairRadius.Value:0} m ({hp})."); return; }
+            if (health >= w.m_health - 0.01f) { a.Context.AddString($"true - {name} is covered ({bench}); it's at full health now ({hp})."); return; }
+            string wait = zdo != null && damaged.TryGetValue(zdo.m_uid, out var d) && Mathf.Abs(d.health - health) <= 0.01f
+                ? $"repairs in about {Mathf.Max(0, repairDelay.Value - (Time.time - d.since)):0} s if it isn't hit again"
+                : $"repairs {repairDelay.Value:0} s after it's next checked, if it isn't hit again";
+            a.Context.AddString($"true - {name} is damaged ({hp}), {bench}; {wait}.");
+        }
+
+        static void ScanAndRepair()
+        {
+            var benches = Workbenches();
             if (benches.Count == 0) { damaged.Clear(); return; }
 
             float r2 = repairRadius.Value * repairRadius.Value, now = Time.time;
