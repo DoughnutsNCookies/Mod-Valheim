@@ -1,7 +1,7 @@
-# Quad's Jet Skis 0.3.1, Schuah build
+﻿# Quad's Jet Skis 0.3.1, Schuah build
 
 Quad's Jet Skis (MIT, by HardHeadHackerHead, https://github.com/HardHeadHackerHead/valheim-mods, licence in
-`LICENSE-JetSkis`) with one change: a jet ski never takes damage from hopping waves or crashes, and hopping
+`LICENSE-JetSkis`) with two changes. 1: the speed limits are raised (FullSpeed up to 200 m/s instead of 40, Acceleration up to 60 instead of 20; the server needs this build too, or it holds FullSpeed at 40). 2: a jet ski never takes damage from hopping waves or crashes, and hopping
 waves no longer play the boat's "hit the water" effect (the camera shake). `schuah-jetskis.patch` is the whole
 change against their commit 85772e7 (= release 0.3.1):
 
@@ -16,3 +16,4 @@ Build: clone their repo at 85772e7, `git apply schuah-jetskis.patch`, remove the
 line from `mods/Directory.Build.props`, then from `mods`:
 
     dotnet build -c Release JetSkis -p:ManagedDir=<server>\valheim_server_Data\Managed -p:BepInExDir=<Gale profile>\BepInEx -p:DeployToGame=false -p:FrameworkPathOverride=<same Managed> -p:AutomaticallyUseReferenceAssemblyPackages=false
+

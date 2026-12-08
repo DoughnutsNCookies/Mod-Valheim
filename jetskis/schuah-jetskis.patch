@@ -11,6 +11,22 @@ index cf672ee..59ee87f 100644
              if (!ridden)
              {
                  Vector3 drift = _body.linearVelocity;
+diff --git a/mods/JetSkis/Plugin.cs b/mods/JetSkis/Plugin.cs
+index 47962ea..280bd23 100644
+--- a/mods/JetSkis/Plugin.cs
++++ b/mods/JetSkis/Plugin.cs
+@@ -48,9 +48,9 @@ namespace JetSkis
+             Config.SaveOnConfigSet = false;
+ 
+             Cruise = Synced.Add(Config.Bind("1 - Driving", "CruiseSpeed", 11f, new ConfigDescription("How fast it goes holding W (metres per second; a longship under full sail does about 10). [Synced with Server]", new AcceptableValueRange<float>(3f, 30f))));
+-            TopSpeed = Synced.Add(Config.Bind("1 - Driving", "FullSpeed", 17f, new ConfigDescription("How fast it goes holding Shift+W (metres per second). [Synced with Server]", new AcceptableValueRange<float>(3f, 40f))));
++            TopSpeed = Synced.Add(Config.Bind("1 - Driving", "FullSpeed", 17f, new ConfigDescription("How fast it goes holding Shift+W (metres per second). [Synced with Server]", new AcceptableValueRange<float>(3f, 200f))));
+             Reverse = Synced.Add(Config.Bind("1 - Driving", "ReverseSpeed", 4f, new ConfigDescription("How fast it backs up holding S (metres per second). [Synced with Server]", new AcceptableValueRange<float>(1f, 10f))));
+-            Accel = Synced.Add(Config.Bind("1 - Driving", "Acceleration", 5f, new ConfigDescription("How quickly it picks up speed (metres per second, each second). Braking is a little stronger. [Synced with Server]", new AcceptableValueRange<float>(1f, 20f))));
++            Accel = Synced.Add(Config.Bind("1 - Driving", "Acceleration", 5f, new ConfigDescription("How quickly it picks up speed (metres per second, each second). Braking is a little stronger. [Synced with Server]", new AcceptableValueRange<float>(1f, 60f))));
+             Coast = Synced.Add(Config.Bind("1 - Driving", "Coasting", 2.5f, new ConfigDescription("How quickly it slows down with nothing held (metres per second, each second). [Synced with Server]", new AcceptableValueRange<float>(0.5f, 10f))));
+             TurnRate = Synced.Add(Config.Bind("1 - Driving", "TurnRate", 95f, new ConfigDescription("How fast it turns at full lock (degrees per second). It turns slower when barely moving. [Synced with Server]", new AcceptableValueRange<float>(20f, 200f))));
+             Grip = Synced.Add(Config.Bind("1 - Driving", "Grip", 3f, new ConfigDescription("How much it holds its line in a turn instead of sliding sideways (higher grips more). [Synced with Server]", new AcceptableValueRange<float>(0.5f, 10f))));
 diff --git a/mods/JetSkis/Things.cs b/mods/JetSkis/Things.cs
 index 19d76a9..76cd2ea 100644
 --- a/mods/JetSkis/Things.cs
