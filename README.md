@@ -31,6 +31,10 @@ Player-built pieces within 100 m of any workbench go back to full health once th
 
 A **Radius torch** in the hammer's Misc tab (1 wood): a standing wood torch that draws a yellow circle on the ground, to see how far something reaches before you build it. The build ghost shows the circle at the default radius as you aim; each placed torch keeps its own radius (`schuah_radius` on the piece). `torchradius` shows the radius; `torchradius <metres>` changes the torch you point at, or the default for new ones (`[RadiusTorch] DefaultRadius`, 20). Added with Jotunn (a dependency now). It's a new piece (`piece_schuah_radiustorch`), so players without the mod don't see these torches.
 
+### Base workbench (no spawns)
+
+Point at a workbench and run `setbase` (or `setbase 150` for another radius): no mobs spawn within 100 m of it, measured flat (height ignored). `unsetbase` turns it back into a normal workbench; `bases` lists the known base workbenches and says whether you're inside one. The radius is saved on the workbench (`schuah_base`), so it stays with the world. It blocks wild spawns and raid spawns (`SpawnSystem.IsSpawnPointGood`/`Spawn`) and spawners such as nests (`SpawnArea.SpawnOne`) inside the radius. Mobs that spawn outside can still walk in, and dungeon/camp spawners (`CreatureSpawner`) aren't touched. Spawning runs on whichever player's game owns the area, so the block only works where that player has the mod. Settings: `[BaseSpawnBlock] Enabled`, `DefaultRadius` (100).
+
 Build (compiles against the server's game DLLs and the Gale profile's BepInEx):
 
 ```

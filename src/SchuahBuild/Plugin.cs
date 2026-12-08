@@ -53,6 +53,7 @@ namespace SchuahBuild
             inst = this;
             BindAutoRepair();
             BindRadiusTorch();
+            BindBaseBlock();
             Load();
             new Harmony("schuah.build").PatchAll();
         }
@@ -77,6 +78,9 @@ namespace SchuahBuild
                 new Terminal.ConsoleCommand("unfort", "Remove the last fort built", Unfort, isCheat: true);
                 new Terminal.ConsoleCommand("isfixable", "Point at a building piece: is it covered by auto-repair (true/false) and why", IsFixable);
                 new Terminal.ConsoleCommand("torchradius", "[metres] Radius shown by radius torches: the one you point at, or the default for new ones", TorchRadius);
+                new Terminal.ConsoleCommand("setbase", "[metres] Point at a workbench: no mobs spawn within this radius of it (default 100)", SetBase);
+                new Terminal.ConsoleCommand("unsetbase", "Point at a base workbench: make it a normal workbench again", UnsetBase);
+                new Terminal.ConsoleCommand("bases", "List base workbenches and whether you are inside one", ListBases);
                 new Terminal.ConsoleCommand("getpos", "Print where you stand as x y z (the order tp uses)", GetPos);
             }
         }
