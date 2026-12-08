@@ -1,0 +1,18 @@
+# Quad's Jet Skis 0.3.1, Schuah build
+
+Quad's Jet Skis (MIT, by HardHeadHackerHead, https://github.com/HardHeadHackerHead/valheim-mods, licence in
+`LICENSE-JetSkis`) with one change: a jet ski never takes damage from hopping waves or crashes, and hopping
+waves no longer play the boat's "hit the water" effect (the camera shake). `schuah-jetskis.patch` is the whole
+change against their commit 85772e7 (= release 0.3.1):
+
+- `Things.cs`: `m_waterImpactDamage` 2 -> 0 and `m_minWaterImpactForce` 1e9, so a wave hop never counts as a water impact.
+- `JetSki.cs`: `ImpactEffect.m_damageToSelf` is always false (was: true while ridden), so hitting rocks or the shore doesn't hurt it.
+
+Install: replace `BepInEx\plugins\Quads_Lab-Quads_Jet_Skis\JetSkis.dll` in the Gale profile with `JetSkis.dll` here
+(game closed). Gale puts the original back if it updates the mod. The change works in the game of whoever owns
+the jet ski (normally the rider), so each player who rides needs it.
+
+Build: clone their repo at 85772e7, `git apply schuah-jetskis.patch`, remove the `Microsoft.NETFramework.ReferenceAssemblies`
+line from `mods/Directory.Build.props`, then from `mods`:
+
+    dotnet build -c Release JetSkis -p:ManagedDir=<server>\valheim_server_Data\Managed -p:BepInExDir=<Gale profile>\BepInEx -p:DeployToGame=false -p:FrameworkPathOverride=<same Managed> -p:AutomaticallyUseReferenceAssemblyPackages=false

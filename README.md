@@ -35,10 +35,6 @@ A **Radius torch** in the hammer's Misc tab (1 wood): a standing wood torch that
 
 Point at a workbench and run `setbase` (or `setbase 150` for another radius): no mobs spawn within 100 m of it, measured flat (height ignored). `unsetbase` turns it back into a normal workbench; `bases` lists the known base workbenches and says whether you're inside one. The radius is saved on the workbench (`schuah_base`), so it stays with the world. It blocks wild spawns and raid spawns (`SpawnSystem.IsSpawnPointGood`/`Spawn`) and spawners such as nests (`SpawnArea.SpawnOne`) inside the radius. Mobs that spawn outside can still walk in, and dungeon/camp spawners (`CreatureSpawner`) aren't touched. Spawning runs on whichever player's game owns the area, so the block only works where that player has the mod. Settings: `[BaseSpawnBlock] Enabled`, `DefaultRadius` (100).
 
-### Jet ski crashes (Quad's Jet Skis)
-
-Quad's Jet Skis is the game's raft underneath and keeps its `ImpactEffect`, so at high speed every wave hop counts as a crash: a hit effect, camera shake and about 2 damage. SchuahBuild skips `ImpactEffect.OnCollisionEnter` for jet skis (prefab `dh_jetski`) only, so they take no crash damage or shake; other boats are unchanged. It runs in the game that owns the jet ski (normally the rider's). Setting: `[JetSki] NoCrashDamage` (true).
-
 Build (compiles against the server's game DLLs and the Gale profile's BepInEx):
 
 ```

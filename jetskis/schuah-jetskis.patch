@@ -1,0 +1,27 @@
+diff --git a/mods/JetSkis/JetSki.cs b/mods/JetSkis/JetSki.cs
+index cf672ee..59ee87f 100644
+--- a/mods/JetSkis/JetSki.cs
++++ b/mods/JetSkis/JetSki.cs
+@@ -290,7 +290,7 @@ namespace JetSkis
+ 
+             // left alone, it stays where it was left: the waves no longer carry it ashore, and knocks against the ground no longer wear it
+             // down (they broke jet skis left near a beach). A crash while someone rides it still hurts it.
+-            if (_impact != null) _impact.m_damageToSelf = ridden;
++            if (_impact != null) _impact.m_damageToSelf = false;   // (Schuah build: crashes never hurt it)
+             if (!ridden)
+             {
+                 Vector3 drift = _body.linearVelocity;
+diff --git a/mods/JetSkis/Things.cs b/mods/JetSkis/Things.cs
+index 19d76a9..76cd2ea 100644
+--- a/mods/JetSkis/Things.cs
++++ b/mods/JetSkis/Things.cs
+@@ -134,7 +134,8 @@ namespace JetSkis
+             ship.m_stearVelForceFactor = 0f;
+             ship.m_dampingForward = 0f;
+             ship.m_dampingSideway = 0f;
+-            ship.m_waterImpactDamage = 2f;
++            ship.m_waterImpactDamage = 0f;          // (Schuah build: hopping waves never hurts it or shakes the camera)
++            ship.m_minWaterImpactForce = 1e9f;
+             ImpactEffect impact = go.GetComponent<ImpactEffect>();
+             if (impact != null) impact.m_damagePlayers = false;   // running into a friend at speed doesn't hurt them
+ 
