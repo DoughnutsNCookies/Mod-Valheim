@@ -7,6 +7,11 @@
 //   dome [size] true [y]   clear, flatten (to height y if given) and build it
 //   undome                 remove the last dome built (from up to 400 m away)
 //
+//   fort [size] [stake|pole|stone]          preview a round fort wall (green torches)
+//   fort [size] [stake|pole|stone] true [y] clear, flatten (to height y if given) and build it
+//   unfort                                   remove the last fort built
+//   getpos                                   print where you stand as x y z
+//
 // size = inside diameter like fort (default 30, so the wall sits where fort 30's wall does).
 // The dome: a ring of wood walls two panels high, a doorway in the bottom row facing the way
 // you look, a thatch roof cone at the roof piece's own pitch (wood_roof, ~26 degrees) with a
@@ -25,7 +30,7 @@ using UnityEngine;
 namespace SchuahBuild
 {
     [BepInPlugin("schuah.build", "SchuahBuild", "1.0.0")]
-    public class Plugin : BaseUnityPlugin
+    public partial class Plugin : BaseUnityPlugin
     {
         const string Wall = "woodwall", Roof = "wood_roof", Pole = "wood_pole2", Marker = "piece_groundtorch_green";
         const string Tag = "schuah_dome";  // custom value on every dome piece: 2 = latest dome, 1 = older ones
@@ -63,6 +68,9 @@ namespace SchuahBuild
                 new Terminal.ConsoleCommand("tp", "[x y z] Teleport (y = height). No numbers = the last getmid centre", Tp, isCheat: true);
                 new Terminal.ConsoleCommand("dome", "[size] [true] [y] Preview, or with true build, a round wood house with a thatch cone roof", Dome, isCheat: true);
                 new Terminal.ConsoleCommand("undome", "Remove the last dome built", a => Run(a.Context, $"object remove circle={Reach} filter=int,{Tag},2"), isCheat: true);
+                new Terminal.ConsoleCommand("fort", "[size] [stake|pole|stone] [true] [y] Preview, or with true build, a round fort wall", Fort, isCheat: true);
+                new Terminal.ConsoleCommand("unfort", "Remove the last fort built", Unfort, isCheat: true);
+                new Terminal.ConsoleCommand("getpos", "Print where you stand as x y z (the order tp uses)", GetPos);
             }
         }
 
@@ -178,7 +186,7 @@ namespace SchuahBuild
             int count = 0;
             foreach (var (prefab, pos, rot) in plan.Pieces(centre, doorBearing))
             {
-                Spawn(prefab, pos, rot, creator);
+                Spawn(prefab, pos, rot, creator, Tag);
                 count++;
                 if (count % 40 == 0) yield return null;
             }
@@ -187,13 +195,13 @@ namespace SchuahBuild
 
         static readonly System.Reflection.FieldInfo pieceCreator = AccessTools.Field(typeof(Piece), "m_creator");
 
-        static void Spawn(GameObject prefab, Vector3 pos, Quaternion rot, long creator)
+        static void Spawn(GameObject prefab, Vector3 pos, Quaternion rot, long creator, string tag)
         {
             var go = Instantiate(prefab, pos, rot);
             var piece = go.GetComponent<Piece>();
             var zdo = go.GetComponent<ZNetView>()?.GetZDO();
             if (zdo == null) return;
-            zdo.Set(Tag, 2);
+            zdo.Set(tag, 2);
             zdo.Set(ZDOVars.s_creator, creator);
             if (piece && pieceCreator != null) pieceCreator.SetValue(piece, creator);
         }
