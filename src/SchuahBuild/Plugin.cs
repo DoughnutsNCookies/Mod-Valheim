@@ -49,6 +49,7 @@ namespace SchuahBuild
         void Awake()
         {
             inst = this;
+            BindAutoRepair();
             Load();
             new Harmony("schuah.build").PatchAll();
         }
