@@ -12,14 +12,14 @@ Console commands (F5) for building round houses. Needs `devcommands` (admin) for
 | `getmid` | Centre of the circle through the 3 points (circumcentre), its ground height and the circle's diameter. |
 | `tp x y z` | Teleport (y = height). `tp` alone goes to the last `getmid` centre. |
 | `dome [size]` | Preview with green torches, centred on you. Size = inside diameter, default 30 (same wall line as `fort 30`). |
-| `dome [size] true [y]` | Clear trees/rocks, flatten (to height y if given), build. The doorway faces the way you look. |
+| `dome [size] true [y]` | Clear trees/rocks, flatten (to height y if given), build. The double door goes where you look. |
 | `undome` | Remove the last dome built (within 400 m). |
 | `fort [size] [stake\|pole\|stone]` | Preview a round fort wall with green torches, centred on you. Size = inside diameter, default 30. |
 | `fort [size] [type] true [y]` | Clear, flatten (to height y if given) and build. Stake walls get double gates at N/E/S/W; pole fence and stone wall are a closed ring. |
 | `unfort` | Remove the last fort built (also removes the last fort made by the old aliases). |
 | `getpos` | Print where you stand as `x y z`, the order `tp` uses. |
 
-The dome: `woodwall` two rows high, a 2.2 m doorway in the bottom row, a cone of `wood_roof` thatch at that piece's own pitch with a smoke hole at the top, and rings of `wood_pole2` columns every 7 m under the roof for support. Piece sizes and the roof slope come from the pieces' snap points at runtime (logged to `BepInEx\LogOutput.log` as `[SchuahBuild]`). Dome pieces carry the custom value `schuah_dome` (2 = latest, 1 = older); fort pieces `schuah_fort`.
+The dome: `woodwall` two rows high, a double `wood_door` in the bottom row centred on where you look (camera direction), a closed cone of `wood_roof` thatch at that piece's own pitch, and rings of `wood_pole2` columns every 7 m plus a centre post under the peak for support. Piece sizes and the roof slope come from the pieces' snap points at runtime (logged to `BepInEx\LogOutput.log` as `[SchuahBuild]`). Dome pieces carry the custom value `schuah_dome` (2 = latest, 1 = older); fort pieces `schuah_fort`.
 
 The fort commands replace the old Server devcommands aliases (`alias_fort.yaml`, renamed to `alias_fort.yaml.retired-by-SchuahBuild` in the Gale profile's config so the alias doesn't shadow the command). Same geometry as before: wall line at size/2 + 0.5 m, a piece every 1.7 m, each set on the ground under it.
 
