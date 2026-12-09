@@ -1,7 +1,9 @@
 // canal [length] [width]   preview a straight canal starting at your feet and running the way you look
 //                          (green torches on both banks); default 100 m long (up to 300), 8 m wide
 // canal dig [y]            dig the canal you last previewed: clear trees/rocks in it, then level it to
-//                          height y (default 27 = 3 m under the sea at 30) with dirt and steep banks
+//                          height y (default 27 = 3 m under the sea at 30) with dirt and steep banks. It uses
+//                          World Edit's max= (only lowers ground above y), never level= (which also raises lower
+//                          ground, and stacked up into a 40 m fin on the seabed over repeated passes)
 // canal stop               stop digging the rest as you walk
 //
 // World Edit only changes ground in the zones loaded around you (any point within 64 m of you is
@@ -107,7 +109,7 @@ namespace SchuahBuild
             Run(t, string.Join(";",
                 $"object remove {from} rect={clearW},{halfL} {ang} id={Marker}",
                 $"object remove {from} rect={clearW},{halfL} {ang} type={Natural}",
-                $"terrain level={canalDigY.ToString("0.##", Inv)} {from} rect={halfW},{halfL} {ang} smooth=0.15 paint=dirt"));
+                $"terrain max={canalDigY.ToString("0.##", Inv)} {from} rect={halfW},{halfL} {ang} smooth=0.15 paint=dirt"));
 
             var me = Player.m_localPlayer.transform.position - canalStart;
             float along = Vector3.Dot(me, fwd), side = Mathf.Abs(Vector3.Dot(me, CanalRight)) + canalWidth / 2f;
