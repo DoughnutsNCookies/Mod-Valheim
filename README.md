@@ -18,7 +18,7 @@ Console commands (F5) for building round houses. Needs `devcommands` (admin) for
 | `fort [size] [type] true [y]` | Clear, flatten (to height y if given) and build. Stake walls get double gates at N/E/S/W; pole fence and stone wall are a closed ring. |
 | `unfort` | Remove the last fort built (also removes the last fort made by the old aliases). |
 | `canal [length] [width]` | Preview a straight canal with green torches on both banks. It starts at your feet and runs the way you look, snapped to the hammer's 22.5 degree steps. Default 100 m long (up to 300) and 8 m wide. |
-| `canal dig [y]` | Dig the last previewed canal: clear trees and rocks in it, then level it to height y (default 27, 3 m under the sea) with dirt and gentle banks. World Edit only changes ground in the zones loaded around you (64 to 128 m ahead), so after the first pass the rest digs itself each time you walk 40 m along the canal, until you reach the end. `canal stop` stops that. `undo` reverts one pass. |
+| `canal dig [y]` | Dig the last previewed canal: clear trees and rocks in it, then level it to height y (default 27, 3 m under the sea) with dirt and gentle banks. World Edit only changes ground loaded around you (at least 64 m each way), so the canal is tracked in 10 m sections. While any are undug, walking along the canal in either direction digs the ones near you. The plan and progress are saved in `BepInEx\config\schuah_canal.txt`, so this carries on after a restart. `canal stop` stops it. `undo` reverts one pass. |
 | `untorch [radius]` | Remove the green preview torches left by `dome` and `fort` within 300 m (or the radius given). Only unsaved preview torches; green torches you built are kept. |
 | `getpos` | Print where you stand as `x y z`, the order `tp` uses. |
 

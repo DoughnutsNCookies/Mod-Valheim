@@ -1,31 +1,47 @@
 // canal [length] [width]   preview a straight canal starting at your feet and running the way you look
-//                          (green torches on both banks); default 100 m long, 8 m wide
+//                          (green torches on both banks); default 100 m long (up to 300), 8 m wide
 // canal dig [y]            dig the canal you last previewed: clear trees/rocks in it, then level it to
-//                          height y (default 27 = 3 m under the sea at 30) with dirt and gently sloped banks
+//                          height y (default 27 = 3 m under the sea at 30) with dirt and steep banks
+// canal stop               stop digging the rest as you walk
+//
+// World Edit only changes ground in the zones loaded around you (any point within 64 m of you is
+// loaded), so a long canal is dug in passes. The canal is split into 10 m sections; each pass marks the
+// sections it reached as done, and while any are left, walking along the canal (either way) digs the
+// ones near you. The plan and the done sections are saved to BepInEx\config\schuah_canal.txt, so
+// canal dig still works after a restart.
 //
 // The direction snaps to the hammer's rotation steps (22.5 degrees), so walls and floors you build
 // along the canal line up with it. World Edit's terrain and object rectangles take half sizes and a
 // compass angle (0 = north, 90 = east), the same bearing LookBearing gives. Digging more than 8 m below
 // the original ground needs the terrain limit (TerrainLimit.cs) in every player's game.
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using BepInEx;
 using UnityEngine;
 
 namespace SchuahBuild
 {
     public partial class Plugin
     {
+        const float CanalSection = 10f, CanalReach = 62f;  // (loaded ground reaches at least 64 m from you)
         static Vector3 canalStart;
-        static float canalBearing, canalLength, canalWidth;
-        static bool canalPlanned;
+        static float canalBearing, canalLength, canalWidth, canalDigY = 27f, canalNextCheck, canalLastPass;
+        static bool canalPlanned, canalDigging, canalLoaded;
+        static bool[] canalDone = new bool[0];
+        static string CanalPath => Path.Combine(Paths.ConfigPath, "schuah_canal.txt");
+
+        static Vector3 CanalFwd => new Vector3(Mathf.Sin(canalBearing * Mathf.Deg2Rad), 0, Mathf.Cos(canalBearing * Mathf.Deg2Rad));
+        static Vector3 CanalRight => new Vector3(CanalFwd.z, 0, -CanalFwd.x);
+        static int CanalLeft => canalDone.Count(d => !d);
 
         static void Canal(Terminal.ConsoleEventArgs a)
         {
             var p = Player.m_localPlayer;
             if (!p) return;
+            LoadCanal();
             if (a.Length >= 2 && a[1] == "dig") { CanalDig(a); return; }
             if (a.Length >= 2 && a[1] == "stop") { CanalStop(a); return; }
-            canalDigging = false;  // a new preview replaces the plan being dug
 
             float length = 100f, width = 8f;
             if (a.Length >= 2 && (!F(a[1], out length) || length < 2 || length > 300)) { a.Context.AddString("Usage: canal [length 2-300, default 100] [width 2-40, default 8], then: canal dig [y]"); return; }
@@ -37,6 +53,9 @@ namespace SchuahBuild
             canalLength = length;
             canalWidth = width;
             canalPlanned = true;
+            canalDigging = false;  // a new preview replaces the plan being dug
+            canalDone = new bool[Mathf.CeilToInt(length / CanalSection)];
+            SaveCanal();
 
             // green torches on both banks every 10 m, and at all four corners
             var fwd = new Vector2(Mathf.Sin(canalBearing * Mathf.Deg2Rad), Mathf.Cos(canalBearing * Mathf.Deg2Rad));  // (x, z)
@@ -60,21 +79,24 @@ namespace SchuahBuild
             float y = 27f;
             if (a.Length >= 3 && (!F(a[2], out y) || y < -50 || y > 300)) { a.Context.AddString("Usage: canal dig [y] (default 27, 3 m under sea level)"); return; }
             canalDigY = y;
-            DigCanalHere(a.Context);
-            a.Context.AddString($"canal dug to height {y:0.#} ({30 - y:0.#} m of water where the sea reaches), as far as the ground loaded around you. " +
-                (canalDigging ? "Walk along the canal and the rest digs itself as you go (canal stop to stop). " : "") + "If you don't like it: undo");
+            canalDone = new bool[Mathf.CeilToInt(canalLength / CanalSection)];  // (re)dig every section, e.g. at a new depth
+            canalDigging = true;
+            DigCanalPass(a.Context);
+            a.Context.AddString($"canal: digging to height {y:0.#} ({30 - y:0.#} m of water where the sea reaches). " +
+                (canalDigging ? $"Done {canalDone.Length - CanalLeft} of {canalDone.Length} sections (10 m each); walk along the canal, either way, and the rest digs itself (canal stop to stop). " : "All of it is dug. ") +
+                "If you don't like a pass: undo");
             if (TerrainMax <= 8f) a.Context.AddString("Note: the terrain limit is 8 m ([Terrain] MaxChange), so high ground only goes 8 m down.");
         }
 
-        // World Edit only changes ground in the zones loaded around you (the 3x3 zones of 64 m around yours), so a
-        // long canal is dug in passes: one now, then again each time you've walked 40 m along it, until you reach the end.
-        static bool canalDigging;
-        static float canalDigY = 27f, canalNextCheck;
-        static Vector3 canalLastDig;
+        static void CanalStop(Terminal.ConsoleEventArgs a)
+        {
+            a.Context.AddString(canalDigging ? $"canal: stopped, {CanalLeft} section(s) of 10 m left undug. canal dig starts again." : "canal: nothing is digging.");
+            canalDigging = false;
+            SaveCanal();
+        }
 
-        static Vector3 CanalFwd => new Vector3(Mathf.Sin(canalBearing * Mathf.Deg2Rad), 0, Mathf.Cos(canalBearing * Mathf.Deg2Rad));
-
-        static void DigCanalHere(Terminal t)
+        // One pass over the whole plan (World Edit only changes the loaded part), then mark the sections it reached.
+        static void DigCanalPass(Terminal t)
         {
             var fwd = CanalFwd;
             var c = canalStart + fwd * (canalLength / 2f);
@@ -86,34 +108,66 @@ namespace SchuahBuild
                 $"object remove {from} rect={clearW},{halfL} {ang} id={Marker}",
                 $"object remove {from} rect={clearW},{halfL} {ang} type={Natural}",
                 $"terrain level={canalDigY.ToString("0.##", Inv)} {from} rect={halfW},{halfL} {ang} smooth=0.15 paint=dirt"));
-            var me = Player.m_localPlayer.transform.position;
-            canalLastDig = me;
-            float along = Vector3.Dot(me - canalStart, fwd);
-            canalDigging = along < canalLength - 60f;  // still more canal ahead than the loaded ground reaches
+
+            var me = Player.m_localPlayer.transform.position - canalStart;
+            float along = Vector3.Dot(me, fwd), side = Mathf.Abs(Vector3.Dot(me, CanalRight)) + canalWidth / 2f;
+            float reach = Mathf.Sqrt(Mathf.Max(0f, CanalReach * CanalReach - side * side));
+            for (int i = 0; i < canalDone.Length; i++)
+                if (i * CanalSection >= along - reach && Mathf.Min((i + 1) * CanalSection, canalLength) <= along + reach) canalDone[i] = true;
+            canalLastPass = Time.time;
+            canalDigging = CanalLeft > 0;
+            SaveCanal();
         }
 
-        static void CanalStop(Terminal.ConsoleEventArgs a)
-        {
-            a.Context.AddString(canalDigging ? "canal: stopped digging as you walk." : "canal: nothing is digging.");
-            canalDigging = false;
-        }
-
-        // called from Update: dig the next stretch once you've walked 40 m along the canal
+        // called from Update: dig again when you're by an undug section
         static void CanalTick()
         {
+            if (!canalLoaded && Player.m_localPlayer) LoadCanal();
             if (!canalDigging || Time.time < canalNextCheck) return;
             canalNextCheck = Time.time + 1f;
             var p = Player.m_localPlayer;
-            if (!p || !Console.instance) return;
-            var me = p.transform.position;
-            var fwd = CanalFwd;
-            float along = Vector3.Dot(me - canalStart, fwd);
-            float side = Mathf.Abs(Vector3.Dot(me - canalStart, new Vector3(fwd.z, 0, -fwd.x)));
-            if (along < -60f || along > canalLength + 60f || side > canalWidth / 2f + 60f) return;  // not by the canal
-            if (Vector3.Distance(new Vector3(me.x, 0, me.z), new Vector3(canalLastDig.x, 0, canalLastDig.z)) < 40f) return;
-            DigCanalHere(Console.instance);
+            if (!p || !Console.instance || Time.time - canalLastPass < 3f) return;
+            var me = p.transform.position - canalStart;
+            float along = Vector3.Dot(me, CanalFwd), side = Mathf.Abs(Vector3.Dot(me, CanalRight)) + canalWidth / 2f;
+            if (side > CanalReach - 10f) return;  // too far to the side to reach the canal
+            float reach = Mathf.Sqrt(CanalReach * CanalReach - side * side);
+            bool undugNear = false;
+            for (int i = 0; i < canalDone.Length && !undugNear; i++)
+                if (!canalDone[i] && i * CanalSection >= along - reach && Mathf.Min((i + 1) * CanalSection, canalLength) <= along + reach) undugNear = true;
+            if (!undugNear) return;
+            DigCanalPass(Console.instance);
             MessageHud.instance?.ShowMessage(MessageHud.MessageType.TopLeft,
-                canalDigging ? $"Canal: dug up to about {Mathf.Min(canalLength, along + 64f):0} of {canalLength:0} m" : "Canal: dug to the end");
+                canalDigging ? $"Canal: {canalDone.Length - CanalLeft} of {canalDone.Length} sections dug" : "Canal: all of it is dug");
+        }
+
+        static void SaveCanal()
+        {
+            if (!canalPlanned) return;
+            File.WriteAllText(CanalPath, string.Join(" ",
+                F(canalStart.x), F(canalStart.y), F(canalStart.z), F(canalBearing), F(canalLength), F(canalWidth), F(canalDigY),
+                canalDigging ? "1" : "0", new string(canalDone.Select(d => d ? '1' : '0').ToArray())));
+        }
+
+        static string F(float v) => v.ToString("R", Inv);
+
+        static void LoadCanal()
+        {
+            if (canalLoaded) return;
+            canalLoaded = true;
+            try
+            {
+                if (!File.Exists(CanalPath)) return;
+                var s = File.ReadAllText(CanalPath).Trim().Split(' ');
+                if (s.Length < 9) return;
+                var v = s.Take(7).Select(x => float.Parse(x, Inv)).ToArray();
+                canalStart = new Vector3(v[0], v[1], v[2]);
+                canalBearing = v[3]; canalLength = v[4]; canalWidth = v[5]; canalDigY = v[6];
+                canalDigging = s[7] == "1";
+                canalDone = s[8].Select(ch => ch == '1').ToArray();
+                if (canalDone.Length != Mathf.CeilToInt(canalLength / CanalSection)) canalDone = new bool[Mathf.CeilToInt(canalLength / CanalSection)];
+                canalPlanned = true;
+            }
+            catch (System.Exception e) { Debug.LogWarning($"[SchuahBuild] couldn't read {CanalPath}: {e.Message}"); }
         }
     }
 }
