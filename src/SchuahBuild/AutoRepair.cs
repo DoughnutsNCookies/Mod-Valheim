@@ -32,6 +32,7 @@ namespace SchuahBuild
 
         void Update()
         {
+            CanalTick();
             if (!repairOn.Value || Time.time < nextScan) return;
             nextScan = Time.time + Mathf.Max(1f, repairInterval.Value);
             if (!Player.m_localPlayer || !ZNet.instance) return;
