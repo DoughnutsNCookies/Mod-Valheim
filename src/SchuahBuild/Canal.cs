@@ -26,8 +26,8 @@ namespace SchuahBuild
             if (a.Length >= 2 && a[1] == "dig") { CanalDig(a); return; }
 
             float length = 100f, width = 8f;
-            if (a.Length >= 2 && (!F(a[1], out length) || length < 2 || length > 200)) { a.Context.AddString("Usage: canal [length 2-200, default 100] [width 2-40, default 8], then: canal dig [y]"); return; }
-            if (a.Length >= 3 && (!F(a[2], out width) || width < 2 || width > 40)) { a.Context.AddString("Usage: canal [length 2-200, default 100] [width 2-40, default 8], then: canal dig [y]"); return; }
+            if (a.Length >= 2 && (!F(a[1], out length) || length < 2 || length > 300)) { a.Context.AddString("Usage: canal [length 2-300, default 100] [width 2-40, default 8], then: canal dig [y]"); return; }
+            if (a.Length >= 3 && (!F(a[2], out width) || width < 2 || width > 40)) { a.Context.AddString("Usage: canal [length 2-300, default 100] [width 2-40, default 8], then: canal dig [y]"); return; }
 
             float step = PlaceStep(p);
             canalBearing = Mathf.Repeat(Mathf.Round(LookBearing(p) / step) * step, 360f);
@@ -70,6 +70,8 @@ namespace SchuahBuild
                 $"object remove {from} rect={clearW},{halfL} {ang} type={Natural}",
                 $"terrain level={y.ToString("0.##", Inv)} {from} rect={halfW},{halfL} {ang} smooth=0.15 paint=dirt"));
             a.Context.AddString($"canal dug to height {y:0.#} ({30 - y:0.#} m of water where the sea reaches). If you don't like it: undo");
+            if (Vector3.Distance(Player.m_localPlayer.transform.position, canalStart + fwd * canalLength) > 120f || Vector3.Distance(Player.m_localPlayer.transform.position, canalStart) > 120f)
+                a.Context.AddString("Only ground loaded around you was dug (about 120 m each way). Walk along the canal and run canal dig again further on to finish it.");
             if (TerrainMax <= 8f) a.Context.AddString("Note: the terrain limit is 8 m ([Terrain] MaxChange), so high ground only goes 8 m down.");
         }
     }
