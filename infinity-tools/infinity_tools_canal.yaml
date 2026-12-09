@@ -1,0 +1,13 @@
+hammer:
+- name: Canal
+  description: |-
+    Shows the canal as an outline on the ground; click to dig it.
+    Digs the area flat to height 29 (1 m under the sea, which is at 30), so the sea fills it.
+    Mouse wheel: width. Shift+Alt+wheel: length. Shift+Ctrl+wheel: turn it. Q: change shape.
+    Needs SchuahBuild's terrain limit to go more than 8 m down. Undo with NumPad7.
+  icon: Hoe
+  command: tool_terrain level=29 smooth=0.3 paint=dirt
+  initialShape: rectangle
+  initialSize: 4
+  highlight: false
+  categories: all, misc

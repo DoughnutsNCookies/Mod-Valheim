@@ -46,3 +46,7 @@ Build (compiles against the server's game DLLs and the Gale profile's BepInEx):
 ```
 
 Install: copy `bin\Release\net48\SchuahBuild.dll` to the Gale profile's `BepInEx\plugins\Schuah-SchuahBuild\`. Restart the game to load it. Only the player running the commands needs it.
+
+## Infinity Hammer tools
+
+`infinity-tools/infinity_tools_canal.yaml` adds a **Canal** tool to the hammer (Misc tab). It needs Infinity Hammer and World Edit Commands, and goes in the Gale profile's `BepInEx\config\`. The tool shows a rectangle outline where you aim. Mouse wheel sets the width, Shift+Alt+wheel the length and Shift+Ctrl+wheel the rotation. Clicking runs `terrain level=29 smooth=0.3 paint=dirt` over it, which digs to 1 m under sea level so the sea fills it. Undo with NumPad7. Going deeper than 8 m below the original ground needs SchuahBuild's terrain limit.
