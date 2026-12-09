@@ -1,4 +1,4 @@
-# Mod-Valheim
+﻿# Mod-Valheim
 
 Sean's personal Valheim mods (BepInEx 5, Mono). Not client work.
 
@@ -17,6 +17,7 @@ Console commands (F5) for building round houses. Needs `devcommands` (admin) for
 | `fort [size] [stake\|pole\|stone]` | Preview a round fort wall with green torches, centred on you. Size = inside diameter, default 30. |
 | `fort [size] [type] true [y]` | Clear, flatten (to height y if given) and build. Stake walls get double gates at N/E/S/W; pole fence and stone wall are a closed ring. |
 | `unfort` | Remove the last fort built (also removes the last fort made by the old aliases). |
+| `untorch [radius]` | Remove the green preview torches left by `dome` and `fort` within 300 m (or the radius given). Only unsaved preview torches; green torches you built are kept. |
 | `getpos` | Print where you stand as `x y z`, the order `tp` uses. |
 
 The dome is a regular polygon with one side per hammer rotation step (16 sides at the vanilla 22.5 degrees, read from `Player.m_placeRotationDegrees`), so every piece sits at an angle the hammer can also use and pieces you add snap to it properly. Each side is a whole number of `woodwall` panels (3 at size 30, about 30 m across inside), two rows high. A pair of `wood_gate` takes the middle slots of the side you look at, with `wood_wall_half` filling the gap above the gates. The thatch roof (`wood_roof`, ~26.6 degrees) is one facet per side, rows a roof piece apart, closed at the peak. `wood_pole2` columns (one per side every 7 m inwards, plus a centre post) hold it up, and `piece_walltorch` sconces sit on the outer face, one per side and one each side of the gates. Piece sizes, the roof slope, the sconce's facing and the wall's thickness come from the prefabs' snap points and mesh bounds at runtime (logged to `BepInEx\LogOutput.log` as `[SchuahBuild]`). Dome pieces carry the custom value `schuah_dome` (2 = latest, 1 = older); fort pieces `schuah_fort`.
@@ -37,7 +38,7 @@ Point at a workbench and run `setbase` (or `setbase 150` for another radius): no
 
 ### Terrain limit
 
-The game only lets ground move 8 m from its original height: `TerrainComp.LevelTerrain` and `RaiseTerrain` clamp each change to ±8, and `ApplyToHeightmap` clamps the final height to original ±8 whenever a game draws the ground. A Harmony transpiler swaps those 8s for `[Terrain] MaxChange` (40 by default, 8 to 200), so you can dig or raise further with the pickaxe, the hoe or World Edit's `terrain` (which has no limit of its own). For example, a canal below sea level (30) from ground at 46. The draw clamp runs in every player's game, so a player without the mod still sees the ground only 8 m deep there.
+The game only lets ground move 8 m from its original height: `TerrainComp.LevelTerrain` and `RaiseTerrain` clamp each change to Â±8, and `ApplyToHeightmap` clamps the final height to original Â±8 whenever a game draws the ground. A Harmony transpiler swaps those 8s for `[Terrain] MaxChange` (40 by default, 8 to 200), so you can dig or raise further with the pickaxe, the hoe or World Edit's `terrain` (which has no limit of its own). For example, a canal below sea level (30) from ground at 46. The draw clamp runs in every player's game, so a player without the mod still sees the ground only 8 m deep there.
 
 Build (compiles against the server's game DLLs and the Gale profile's BepInEx):
 
