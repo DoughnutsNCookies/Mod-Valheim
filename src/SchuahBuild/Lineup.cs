@@ -1,6 +1,8 @@
-// lineup [count] [spacing] [left|right]   arm it, then place one piece (e.g. a wall sconce on the canal
+// lineup [count] [spacing] [left|right] [both]
+//                                        arm it, then place one piece (e.g. a wall sconce on the canal
 //                                        wall) with the hammer: copies of it go every [spacing] m along
 //                                        the wall to your left (or right), [count] of them (default 60, 5 m)
+//                                        both: also one facing each, on the wall across (the other canal bank)
 // lineup stop                            stop placing the rest
 // lineup undo                            remove the last line (the piece you placed and its copies, if loaded)
 //
@@ -22,12 +24,12 @@ namespace SchuahBuild
         const float LineupReach = 40f;
         static int lineupArmCount, lineupBatch;
         static float lineupArmSpacing, lineupNext;
-        static bool lineupArmLeft = true, lineupArmed;
+        static bool lineupArmLeft = true, lineupArmed, lineupArmBoth;
         static GameObject lineupPrefab;
         static Vector3 lineupOrigin, lineupNormal, lineupAlong, lineupGap;
         static Quaternion lineupRot;
         static long lineupCreator;
-        static readonly List<Vector3> lineupTodo = new List<Vector3>();
+        static readonly List<(Vector3 at, bool across)> lineupTodo = new List<(Vector3, bool)>();
         static int lineupTotal, lineupPlaced, lineupSkipped;
 
         static void Lineup(Terminal.ConsoleEventArgs a)
@@ -47,17 +49,21 @@ namespace SchuahBuild
                 a.Context.AddString("lineup: removed the last line where it's loaded (walk along it and run lineup undo again for the rest).");
                 return;
             }
-            int count = 60; float spacing = 5f; bool left = true;
+            int count = 60; float spacing = 5f; bool left = true, both = false;
             int i = 1;
             if (a.Length > i && int.TryParse(a[i], out int c)) { count = c; i++; }
             if (a.Length > i && F(a[i], out float s)) { spacing = s; i++; }
-            if (a.Length > i) { var d = a[i].ToLowerInvariant(); if (d == "right") left = false; else if (d != "left") { Usage(); return; } }
+            for (; i < a.Length; i++)
+            {
+                var d = a[i].ToLowerInvariant();
+                if (d == "right") left = false; else if (d == "both") both = true; else if (d != "left") { Usage(); return; }
+            }
             if (count < 1 || count > 1000 || spacing < 0.5f || spacing > 100f) { Usage(); return; }
-            lineupArmCount = count; lineupArmSpacing = spacing; lineupArmLeft = left; lineupArmed = true;
+            lineupArmCount = count; lineupArmSpacing = spacing; lineupArmLeft = left; lineupArmBoth = both; lineupArmed = true;
             a.Context.AddString($"lineup armed: place one piece with the hammer (look at the wall), and {count} copies go every {spacing:0.#} m to your {(left ? "left" : "right")} " +
-                $"({count * spacing:0} m). Copies near you go in at once, the rest as you walk along. lineup stop to cancel.");
+                $"({count * spacing:0} m){(both ? ", plus one facing each on the wall across" : "")}. Copies near you go in at once, the rest as you walk along. lineup stop to cancel.");
 
-            void Usage() => a.Context.AddString("Usage: lineup [count 1-1000, default 60] [spacing 0.5-100, default 5] [left|right], or lineup stop / lineup undo");
+            void Usage() => a.Context.AddString("Usage: lineup [count 1-1000, default 60] [spacing 0.5-100, default 5] [left|right] [both], or lineup stop / lineup undo");
         }
 
         // Runs when the local player places a piece with the hammer.
@@ -97,8 +103,9 @@ namespace SchuahBuild
                 lineupPrefab = prefab; lineupOrigin = t.position; lineupRot = t.rotation;
                 lineupNormal = n; lineupAlong = along; lineupGap = t.position - hit0; lineupCreator = uid;
                 lineupTodo.Clear();
-                for (int i = 1; i <= lineupArmCount; i++) lineupTodo.Add(t.position + along * lineupArmSpacing * i);
-                lineupTotal = lineupArmCount; lineupPlaced = 0; lineupSkipped = 0;
+                for (int i = 1; i <= lineupArmCount; i++) lineupTodo.Add((t.position + along * lineupArmSpacing * i, false));
+                if (lineupArmBoth) for (int i = 0; i <= lineupArmCount; i++) lineupTodo.Add((t.position + along * lineupArmSpacing * i, true));
+                lineupTotal = lineupTodo.Count; lineupPlaced = 0; lineupSkipped = 0;
                 lineupNext = 0;
             }
         }
@@ -120,6 +127,21 @@ namespace SchuahBuild
             return false;
         }
 
+        // The wall across: a ray out from this wall (along n) up to 60 m, to the first solid thing facing back.
+        static bool AcrossHit(Vector3 at, Vector3 n, out Vector3 point, out Vector3 normal)
+        {
+            foreach (var h in Physics.RaycastAll(at + n * 0.3f, n, 60f).OrderBy(h => h.distance))
+            {
+                if (h.collider.isTrigger || h.collider.GetComponentInParent<Character>()) continue;
+                var nv = h.collider.GetComponentInParent<ZNetView>();
+                if (nv && nv.GetZDO() != null && nv.GetZDO().GetInt(LineupTag) == lineupBatch && lineupBatch != 0) continue;
+                point = h.point; normal = h.normal;
+                return true;
+            }
+            point = normal = Vector3.zero;
+            return false;
+        }
+
         static void Msg(string s) => MessageHud.instance?.ShowMessage(MessageHud.MessageType.TopLeft, s);
 
         static void LineupTick()
@@ -131,7 +153,7 @@ namespace SchuahBuild
             int before = lineupPlaced + lineupSkipped;
             for (int i = lineupTodo.Count - 1; i >= 0; i--)
             {
-                var target = lineupTodo[i];
+                var (target, across) = lineupTodo[i];
                 var flat = target - p.transform.position; flat.y = 0;
                 if (flat.magnitude > LineupReach || !ZoneSystem.instance.IsZoneLoaded(target)) continue;
                 lineupTodo.RemoveAt(i);
@@ -139,10 +161,13 @@ namespace SchuahBuild
                 for (int k = 0; k <= 24 && !done; k++)  // same height first, then 0.5 m steps up and down to 6 m
                 {
                     float dy = (k + 1) / 2 * 0.5f * (k % 2 == 1 ? 1 : -1);
-                    if (!WallHit(target + Vector3.up * dy, lineupNormal, null, out var hit, out var wn)) continue;
+                    Vector3 hit, wn;
+                    if (across) { if (!AcrossHit(target + Vector3.up * dy, lineupNormal, out hit, out wn)) continue; }
+                    else if (!WallHit(target + Vector3.up * dy, lineupNormal, null, out hit, out wn)) continue;
                     wn.y = 0;
-                    float turn = wn.sqrMagnitude > 0.01f ? Vector3.SignedAngle(lineupNormal, wn.normalized, Vector3.up) : 0f;
-                    if (Mathf.Abs(turn) > 60f) continue;  // hit something across the way, not the wall
+                    if (wn.sqrMagnitude < 0.01f) continue;
+                    float turn = Vector3.SignedAngle(lineupNormal, wn.normalized, Vector3.up);
+                    if (Mathf.Abs(Mathf.DeltaAngle(across ? 180f : 0f, turn)) > 60f) continue;  // not a wall facing the right way
                     var q = Quaternion.Euler(0, turn, 0);
                     var go = Instantiate(lineupPrefab, hit + q * lineupGap, q * lineupRot);
                     var zdo = go.GetComponent<ZNetView>()?.GetZDO();
