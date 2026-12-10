@@ -15,7 +15,7 @@
 // The direction snaps to the hammer's rotation steps (22.5 degrees), so walls and floors you build
 // along the canal line up with it. World Edit's terrain and object rectangles take half sizes and a
 // compass angle (0 = north, 90 = east), the same bearing LookBearing gives. Digging more than 8 m below
-// the original ground needs the terrain limit (TerrainLimit.cs) in every player's game.
+// the original ground needs SchuahDeepTerrain (src/SchuahDeepTerrain) in every player's game.
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -87,7 +87,7 @@ namespace SchuahBuild
             a.Context.AddString($"canal: digging to height {y:0.#} ({30 - y:0.#} m of water where the sea reaches). " +
                 (canalDigging ? $"Done {canalDone.Length - CanalLeft} of {canalDone.Length} sections (10 m each); walk along the canal, either way, and the rest digs itself (canal stop to stop). " : "All of it is dug. ") +
                 "If you don't like a pass: undo");
-            if (TerrainMax <= 8f) a.Context.AddString("Note: the terrain limit is 8 m ([Terrain] MaxChange), so high ground only goes 8 m down.");
+            if (!BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("schuah.deepterrain")) a.Context.AddString("Note: SchuahDeepTerrain is not installed, so ground only goes 8 m below its natural height.");
         }
 
         static void CanalStop(Terminal.ConsoleEventArgs a)

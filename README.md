@@ -38,18 +38,18 @@ A **Radius torch** in the hammer's Misc tab (1 wood): a standing wood torch that
 
 Point at a workbench and run `setbase` (or `setbase 150` for another radius): no mobs spawn within 100 m of it, measured flat (height ignored). `unsetbase` turns it back into a normal workbench; `bases` lists the known base workbenches and says whether you're inside one. The radius is saved on the workbench (`schuah_base`), so it stays with the world. It blocks wild spawns and raid spawns (`SpawnSystem.IsSpawnPointGood`/`Spawn`) and spawners such as nests (`SpawnArea.SpawnOne`) inside the radius. Mobs that spawn outside can still walk in, and dungeon/camp spawners (`CreatureSpawner`) aren't touched. Spawning runs on whichever player's game owns the area, so the block only works where that player has the mod. Settings: `[BaseSpawnBlock] Enabled`, `DefaultRadius` (100).
 
-### Terrain limit
+### Terrain limit (moved to SchuahDeepTerrain)
 
-The game only lets ground move 8 m from its original height: `TerrainComp.LevelTerrain` and `RaiseTerrain` clamp each change to Â±8, and `ApplyToHeightmap` clamps the final height to original Â±8 whenever a game draws the ground. A Harmony transpiler swaps those 8s for `[Terrain] MaxChange` (40 by default, 8 to 200), so you can dig or raise further with the pickaxe, the hoe or World Edit's `terrain` (which has no limit of its own). For example, a canal below sea level (30) from ground at 46. The draw clamp runs in every player's game, so a player without the mod still sees the ground only 8 m deep there.
+The 8 m dig limit is now its own small mod, so friends only need that one file. See SchuahDeepTerrain below.
 
-Build (compiles against the server's game DLLs and the Gale profile's BepInEx):
+## SchuahDeepTerrain
 
-```
-%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe build -c Release src\SchuahBuild
-```
+`deepterrain/SchuahDeepTerrain.dll` (source in `src/SchuahDeepTerrain`) lets ground move up to 40 m from its original height instead of 8 m, for example a canal below sea level (30) from ground at 46. It needs only BepInEx: no Jotunn, no commands.
 
-Install: copy `bin\Release\net48\SchuahBuild.dll` to the Gale profile's `BepInEx\plugins\Schuah-SchuahBuild\`. Restart the game to load it. Only the player running the commands needs it.
+The game only lets ground move 8 m from its original height: `TerrainComp.LevelTerrain` and `RaiseTerrain` clamp each change to ±8, and `ApplyToHeightmap` clamps the final height to original ±8 whenever a game draws the ground. A Harmony transpiler swaps those 8s for `[Terrain] MaxChange` (40 by default, 8 to 200), so the pickaxe, the hoe and World Edit's `terrain` can go further.
+
+**Every player who visits deep-dug areas needs it.** The ground is saved the same for everyone, but each game draws it with its own limit: without the mod a player sees deep ground as only 8 m deep, and if they dig or level there, their game cuts it back to 8 m in that spot. To install, close Valheim and put the DLL in the Gale profile's `BepInEx\plugins\Schuah-SchuahDeepTerrain\` folder. The server doesn't need it.
 
 ## Infinity Hammer tools
 
-`infinity-tools/infinity_tools_canal.yaml` adds a **Canal** tool to the hammer (Misc tab). It needs Infinity Hammer and World Edit Commands, and goes in the Gale profile's `BepInEx\config\`. The tool shows a rectangle outline where you aim. Mouse wheel sets the width, Shift+Alt+wheel the length and Shift+Ctrl+wheel the rotation. Clicking runs `terrain max=27 smooth=0.3 paint=dirt` over it, which digs to 3 m under sea level so the sea fills it. Undo with NumPad7. Going deeper than 8 m below the original ground needs SchuahBuild's terrain limit.
+`infinity-tools/infinity_tools_canal.yaml` adds a **Canal** tool to the hammer (Misc tab). It needs Infinity Hammer and World Edit Commands, and goes in the Gale profile's `BepInEx\config\`. The tool shows a rectangle outline where you aim. Mouse wheel sets the width, Shift+Alt+wheel the length and Shift+Ctrl+wheel the rotation. Clicking runs `terrain max=27 smooth=0.3 paint=dirt` over it, which digs to 3 m under sea level so the sea fills it. Undo with NumPad7. Going deeper than 8 m below the original ground needs SchuahDeepTerrain.

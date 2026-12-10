@@ -54,7 +54,6 @@ namespace SchuahBuild
             BindAutoRepair();
             BindRadiusTorch();
             BindBaseBlock();
-            BindTerrainLimit();
             Load();
             new Harmony("schuah.build").PatchAll();
         }
