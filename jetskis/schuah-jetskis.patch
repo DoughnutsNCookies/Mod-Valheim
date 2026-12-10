@@ -11,6 +11,34 @@ index cf672ee..59ee87f 100644
              if (!ridden)
              {
                  Vector3 drift = _body.linearVelocity;
+diff --git a/mods/JetSkis/Patches.cs b/mods/JetSkis/Patches.cs
+index 1cbf845..a3545cd 100644
+--- a/mods/JetSkis/Patches.cs
++++ b/mods/JetSkis/Patches.cs
+@@ -57,3 +57,23 @@ namespace JetSkis
+         }
+     }
+ }
++
++namespace JetSkis
++{
++    /// <summary>
++    /// (Schuah patch) At high speed the jet ski moves metres per physics step, so its small onboard box can slip past the rider for a
++    /// step: the game then counts them off the boat and drops the controls ("ejected"). The rider and passenger never leave that way.
++    /// </summary>
++    [HarmonyPatch(typeof(Ship), "OnTriggerExit")]
++    internal static class Ship_OnTriggerExit
++    {
++        private static bool Prefix(Ship __instance, Collider collider)
++        {
++            JetSki ski = JetSki.Of(__instance);
++            if (ski == null) return true;
++            Player p = collider != null ? collider.GetComponent<Player>() : null;
++            if (p == null) return true;
++            return ski.RiderNow() != p && ski.PassengerNow() != p;
++        }
++    }
++}
 diff --git a/mods/JetSkis/Plugin.cs b/mods/JetSkis/Plugin.cs
 index 47962ea..53301c0 100644
 --- a/mods/JetSkis/Plugin.cs
