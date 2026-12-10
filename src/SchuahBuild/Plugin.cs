@@ -83,6 +83,7 @@ namespace SchuahBuild
                 new Terminal.ConsoleCommand("bases", "List base workbenches and whether you are inside one", ListBases);
                 new Terminal.ConsoleCommand("canal", "[length] [width] Preview a straight canal from your feet the way you look; then: canal dig [y]", Canal, isCheat: true);
                 new Terminal.ConsoleCommand("untorch", "[radius] Remove the green preview torches left by dome and fort (default 300 m)", Untorch);
+                new Terminal.ConsoleCommand("lineup", "[count] [spacing] [left|right] Then place one piece on a wall: copies go along the wall (default 60, 5 m, left). lineup stop / lineup undo", Lineup, isCheat: true);
                 new Terminal.ConsoleCommand("getpos", "Print where you stand as x y z (the order tp uses)", GetPos);
             }
         }
