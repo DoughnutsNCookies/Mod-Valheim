@@ -1,10 +1,11 @@
-// Auto-repair: player-built pieces within 100 m of a workbench go back to full health once they
+// Auto-repair: building pieces within 100 m of a workbench go back to full health once they
 // have gone 5 minutes without losing any (so a base heals itself after a raid).
 //
 // Every few seconds this looks at the pieces loaded around you, remembers each damaged piece's
 // health, and when it hasn't changed for the delay calls the game's own WearNTear.Repair(). That
 // sends the repair to whichever game owns the piece, so it works on a dedicated server and only
-// the player running this mod needs it. Pieces only heal while someone with the mod is nearby
+// the player running this mod needs it. Pieces with no builder recorded (placed from a blueprint,
+// which strips it, or part of a world ruin) are repaired too unless [AutoRepair] OnlyPlayerBuilt is on. Pieces only heal while someone with the mod is nearby
 // (pieces far away aren't loaded, and can't be damaged then either).
 using System.Collections.Generic;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace SchuahBuild
 {
     public partial class Plugin
     {
-        static ConfigEntry<bool> repairOn;
+        static ConfigEntry<bool> repairOn, repairOnlyPlayer;
         static ConfigEntry<float> repairRadius, repairDelay, repairInterval;
         static readonly Dictionary<ZDOID, (float health, float since)> damaged = new Dictionary<ZDOID, (float, float)>();
         static readonly System.Reflection.FieldInfo allStations = AccessTools.Field(typeof(CraftingStation), "m_allStations");
@@ -28,6 +29,7 @@ namespace SchuahBuild
             repairRadius = Config.Bind("AutoRepair", "WorkbenchRadius", 100f, "Pieces within this many metres of any workbench are repaired.");
             repairDelay = Config.Bind("AutoRepair", "DelaySeconds", 300f, "How long a piece must go without losing health before it is repaired.");
             repairInterval = Config.Bind("AutoRepair", "ScanSeconds", 5f, "How often to check pieces.");
+            repairOnlyPlayer = Config.Bind("AutoRepair", "OnlyPlayerBuilt", false, "Only repair pieces with a builder recorded. Off: also pieces with none, e.g. placed from a blueprint (Infinity Hammer strips the builder) or ruins near your base.");
         }
 
         void Update()
@@ -65,7 +67,8 @@ namespace SchuahBuild
             string hp = $"health {health:0}/{w.m_health:0}";
 
             if (!repairOn.Value) { a.Context.AddString($"false - auto-repair is turned off in the config ({name})."); return; }
-            if (!piece || !piece.IsPlacedByPlayer()) { a.Context.AddString($"false - {name} wasn't built by a player ({hp})."); return; }
+            if (!piece) { a.Context.AddString($"false - {name} isn't a building piece ({hp})."); return; }
+            if (repairOnlyPlayer.Value && !piece.IsPlacedByPlayer()) { a.Context.AddString($"false - {name} has no builder recorded and [AutoRepair] OnlyPlayerBuilt is on ({hp})."); return; }
             if (nearest > repairRadius.Value) { a.Context.AddString($"false - {name} is too far from a workbench: {bench}, limit {repairRadius.Value:0} m ({hp})."); return; }
             if (health >= w.m_health - 0.01f) { a.Context.AddString($"true - {name} is covered ({bench}); it's at full health now ({hp})."); return; }
             string wait = zdo != null && damaged.TryGetValue(zdo.m_uid, out var d) && Mathf.Abs(d.health - health) <= 0.01f
@@ -91,7 +94,7 @@ namespace SchuahBuild
                 float health = zdo.GetFloat(ZDOVars.s_health, w.m_health);
                 if (health >= w.m_health - 0.01f) continue;  // not damaged
                 var piece = w.GetComponent<Piece>();
-                if (!piece || !piece.IsPlacedByPlayer()) continue;
+                if (!piece || (repairOnlyPlayer.Value && !piece.IsPlacedByPlayer())) continue;
                 var pos = w.transform.position;
                 bool near = false;
                 foreach (var b in benches) if ((b - pos).sqrMagnitude <= r2) { near = true; break; }
